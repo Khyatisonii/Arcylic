@@ -1,4 +1,4 @@
-import { rgb } from './color';
+import { rgb } from './rgb';
 
 type Lab = readonly [number, number, number];
 

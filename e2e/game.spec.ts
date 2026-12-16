@@ -116,6 +116,26 @@ test('deleting a saved swatch keeps history',async ({page}) => {
   await expect(page.locator('dd').first()).toHaveText('1');
 });
 
+test('offline reload supports new targets and saved rounds', async ({page,context}) => {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller)
+      await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+  });
+  // Registration precedes the first install's asset downloads.
+  await expect.poll(() => page.evaluate(async () => {
+    const urls = ['/index.html', ...Array.from(document.scripts, script => script.src).filter(Boolean)];
+    return (await Promise.all(urls.map(url => caches.match(url)))).every(Boolean);
+  }), {timeout: 20000}).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  const hex = await page.locator('.target code').first().innerText();
+  await save(page);
+  await expect(page.locator('.target code').first()).not.toHaveText(hex);
+  await book(page);
+  await expect(page.locator('article')).toHaveCount(1);
+});
+
 test('refresh recovers from damaged storage',async ({page}) => {
   for (const raw of ['{','{"version":1,"saved":[null]}']) {
     await page.evaluate(value=>localStorage.setItem('colorlab.v1',value),raw);
