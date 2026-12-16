@@ -1,0 +1,8 @@
+* {box-sizing:border-box}
+body {margin:0;background:white;color:#2e2927;font-family:"Segoe UI",system-ui,sans-serif}
+button {font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible {outline:3px solid #306ada;outline-offset:3px}
+@media(max-height:450px) and (min-width:540px){
+  paint-palette {grid-template-columns:repeat(8,1fr)!important}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

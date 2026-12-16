@@ -1,1 +1,99 @@
-# Arcylic
+# ColorLab · Arcylic
+
+How close can you get to a target colour with just eight paints? ColorLab
+is a browser game built with Angular 19, TypeScript, SCSS and HTML Canvas.
+Every target comes from a recipe you can recreate with the palette.
+Play with a mouse, stylus or touchscreen. No account or backend is required.
+
+## How to play
+
+1. Check the target swatch, then choose red, yellow, blue, orange, green, purple, white or black.
+2. Tap for one brushful or drag for a longer stroke. Selecting a paint alone adds nothing.
+3. Compare **Your Mix** with the target. All paint on the canvas contributes to the score.
+4. Press **Done** to see your percentage match. Save the result to **Swatch Book** or start the next round.
+
+| Control | Effect |
+| --- | --- |
+| Undo | Remove the most recent stroke. |
+| Trash | Clear all paint and keep the current target. |
+| Toss half | Keep the colour but halve every quantity so the next stroke has more influence. |
+
+Search saved swatches by name or either HEX value, sort by date or score,
+and remove entries you no longer want. **Statistics** shows your best result,
+average match, total rounds, saved swatch count and ten most recent scores.
+
+## Run locally
+
+Tested with Node 22.13 and npm 10.9.2. Install Google Chrome for Karma and
+Playwright. On macOS or Linux use npm in place of npm.cmd.
+
+```powershell
+git clone https://github.com/Khyatisonii/Arcylic.git
+cd Arcylic
+npm.cmd ci
+npm.cmd start
+```
+
+Open [localhost:4200](http://localhost:4200). The development server reloads after edits.
+
+## Test and build
+
+Run these commands in a second terminal from the project root.
+
+```powershell
+npm.cmd test -- --watch=false --browsers=ChromeHeadless --progress=false
+npm.cmd run build
+npm.cmd run e2e
+```
+
+Playwright starts a temporary loopback server on port 4173 for the compiled
+production files. Build first and rebuild after changing application code.
+
+## Deploy to static hosting
+
+1. From the project root run `npm.cmd ci`.
+2. For a domain root run `npm.cmd run build -- --configuration production --base-href /`.
+   For a GitHub Pages project URL ending in `/Arcylic/`, use `npm.cmd run build -- --configuration production --base-href /Arcylic/`.
+3. Publish the **contents** of `dist/colorlab/browser/` at the matching path.
+   Serve index.html as the default document via HTTPS, with JavaScript and CSS
+   MIME types enabled. For a managed host, set that directory as the publish
+   directory and use the build command above. No server-side runtime is needed.
+4. Open the deployed URL, finish a round, save it, reload and check Swatch Book.
+   Revalidate index.html on updates. Hashed bundles can be cached long term.
+
+## Data and privacy
+
+Submitted rounds update a versioned localStorage record under colorlab.v1 once.
+Target best is keyed by HEX. The personal record is across all targets.
+Removing a saved swatch leaves the statistics intact. Data stays in the current
+browser profile and origin. Clearing site data removes it. Reloading starts a
+fresh canvas. Missing or invalid history starts empty, and write failures show
+a warning and keep changes in memory. There is no cross-device sync.
+
+## Painting
+
+A tap deposits one brushful. For a stroke of length L and diameter D the
+swept area is approximated as a circular dab plus L × D. In brushfuls this is
+1 + 4L/(πD). Retracing adds paint. The model counts the full brush footprint
+even along the edge. Coordinates are normalized for replay after resizing.
+The score uses all pigments, including separate strokes. New crossings show
+the running mixture and untouched paper receives the selected paint.
+
+Toss half scales all existing quantities by 0.5 and stroke widths by √0.5.
+Undo removes the last stroke and preserves reductions on earlier strokes.
+Trash resets the board. The palette rounds quantities for display only.
+
+## Mixing and scoring
+
+Each target draws two to four different pigments with one to four units each.
+Quantities are relative. For each sRGB channel use its encoded value divided by 255
+as effective reflectance R. The fixed palette avoids zero reflectance.
+With equal scattering, average the Kubelka–Munk ratios (1-R)^2/(2R) by quantity.
+For mean ratio k, recover R as 1/(1+k+sqrt(k^2+2k)) and round to a byte.
+This three-band approximation favours absorption over additive light mixing.
+It is not calibrated to real pigments. Names use hue sectors and lightness.
+
+Both recipes use the same engine. Convert the resulting hex colours from sRGB
+to CIELAB under D65 and compute CIEDE2000 distance d with unit weights.
+Score = 100 × exp(-d/40). The scale of 40 controls difficulty.
+Identical colours score 100 and empty mixtures score zero.

@@ -1,0 +1,174 @@
+import { expect, Page, test } from '@playwright/test';
+
+const button = (page:Page, name:string) => page.getByRole('button',{name,exact:true});
+const book = (page:Page) => button(page,'Swatch Book').click();
+const next = (page:Page) => page.getByText('Next round',{exact:false}).click();
+const done = (page:Page) => page.getByRole('button',{name:/Done/});
+const errors = new WeakMap<Page,string[]>();
+test.beforeEach(async ({page}) => {
+  const log:string[] = [];
+  errors.set(page,log);
+  page.on('pageerror',e => log.push(e.message));
+  page.on('console',m => { if(m.type()==='error') log.push(m.text()); });
+  await page.goto('/');
+  await expect(page.locator('canvas')).toBeVisible();
+});
+test.afterEach(({page}) => {expect(errors.get(page)).toEqual([]);});
+
+async function submit(page:Page, paint='Red') {
+  await button(page,paint).click();
+  await page.locator('canvas').click();
+  await done(page).click();
+  await expect(page.locator('.match')).toContainText('% match');
+}
+async function save(page:Page, paint='Red') {
+  await submit(page,paint);
+  await button(page,'Save to Swatch Book').click();
+  await expect(page.getByText(/Saved to Swatch Book/)).toBeDisabled();
+  await next(page);
+}
+
+test('complete round, empty guard, half, undo and trash', async ({page}) => {
+  const hex = await page.locator('.target code').first().innerText();
+  await expect(done(page)).toBeDisabled();
+  const canvas = page.locator('canvas');
+  const counts = page.locator('paint-palette b');
+  for (const paint of ['Yellow','Blue','Purple']) {
+    await button(page,paint).click();
+    await canvas.click();
+  }
+  await expect(counts).toHaveText(['×1','×1','×1']);
+  const mix = await page.locator('.mix code').innerText();
+  await page.getByText(/½ Toss half/).click();
+  await expect(counts).toHaveText(['×0.5','×0.5','×0.5']);
+  await expect(page.locator('.mix code')).toHaveText(mix);
+  await button(page,'Undo').click();
+  await expect(counts).toHaveCount(2);
+  await button(page,'Trash').click();
+  await expect(counts).toHaveCount(0);
+  await expect(done(page)).toBeDisabled();
+  await submit(page);
+  await expect(page.locator('.comparison code')).toHaveText([hex,'#E53935']);
+  await expect(page.locator('.record')).toBeVisible();
+  await next(page);
+  await expect(page.locator('.target code').first()).not.toHaveText(hex);
+  await expect(done(page)).toBeDisabled();
+});
+
+test('saving a result does not count twice',async ({page}) => {
+  await save(page);
+  await button(page,'Statistics').click();
+  await expect(page.locator('dd').first()).toHaveText('1');
+  await expect(page.locator('dd').last()).toHaveText('1');
+});
+
+test('book navigation preserves canvas',async ({page}) => {
+  await page.locator('canvas').click();
+  await book(page);
+  await expect(page.locator('swatch-book')).toContainText('Save a finished mix');
+  await button(page,'Back to painting').click();
+  await expect(page.locator('paint-palette b')).toHaveText('×1');
+});
+
+test('persistent swatches search both colours and sort by date and score',async ({page}) => {
+  await save(page);
+  await save(page,'Blue');
+  await page.reload();
+  await book(page);
+  const rows = page.locator('article');
+  await expect(rows).toHaveCount(2);
+  const order = page.getByLabel('Sort swatches');
+  await expect(rows.first().locator('code').last()).toHaveText('#2462DE');
+  await order.selectOption('old');
+  await expect(rows.first().locator('code').last()).toHaveText('#E53935');
+  await order.selectOption('high');
+  const scores = (await rows.locator('strong').allTextContents()).map(parseFloat);
+  expect(scores[0]).toBeGreaterThanOrEqual(scores[1]);
+  const search = page.getByRole('searchbox');
+  await search.fill('e53935');
+  await expect(rows).toHaveCount(1);
+  await search.fill('no matches here');
+  await expect(rows).toHaveCount(0);
+  await search.fill('');
+  await search.fill(await rows.first().locator('b').innerText());
+  await expect(rows.first()).toBeVisible();
+});
+
+test('statistics survive reload without saving',async ({page}) => {
+  await submit(page);
+  const score = (await page.locator('.match').innerText()).split(' ')[0];
+  await page.reload();
+  await button(page,'Statistics').click();
+  await expect(page.locator('dd')).toHaveText(['1',score,score,'0']);
+  await expect(page.locator('.scores b')).toHaveText(score);
+});
+
+test('deleting a saved swatch keeps history',async ({page}) => {
+  await save(page);
+  await book(page);
+  await button(page,'Remove').click();
+  await button(page,'Delete').click();
+  await page.reload();
+  await book(page);
+  await expect(page.locator('article')).toHaveCount(0);
+  await button(page,'Back to painting').click();
+  await button(page,'Statistics').click();
+  await expect(page.locator('dd').first()).toHaveText('1');
+});
+
+test('refresh recovers from damaged storage',async ({page}) => {
+  for (const raw of ['{','{"version":1,"saved":[null]}']) {
+    await page.evaluate(value=>localStorage.setItem('colorlab.v1',value),raw);
+    await page.reload();
+    await expect(done(page)).toBeDisabled();
+    await save(page);
+  }
+});
+
+test('resize during a drag preserves the stroke',async ({page}) => {
+  const canvas = page.locator('canvas');
+  const rect = (await canvas.boundingBox())!;
+  await page.mouse.move(rect.x+45,rect.y+50);
+  await page.mouse.down();
+  await page.mouse.move(rect.x+180,rect.y+50,{steps:8});
+  const diameter = await canvas.evaluate(c => Math.min((c as HTMLCanvasElement).width,(c as HTMLCanvasElement).height)*.16);
+  const expected = 1 + 4*135/(Math.PI*diameter);
+  await expect(page.locator('paint-palette b')).toHaveText('×'+Number(expected.toFixed(2)));
+  const amount = await page.locator('paint-palette b').innerText();
+  await page.setViewportSize({width:780,height:700});
+  await page.mouse.up();
+  await expect(done(page)).toBeEnabled();
+  await expect(page.locator('paint-palette b')).toHaveText(amount);
+  await page.setViewportSize({width:960,height:680});
+  await expect(page.locator('paint-palette b')).toHaveText(amount);
+  await expect(done(page)).toBeEnabled();
+});
+
+test.describe('mobile',()=>{
+  test.use({viewport:{width:320,height:568},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  test('narrow layout and touch input',async ({page})=>{
+    const palette = page.locator('paint-palette button');
+    await expect(palette).toHaveCount(8);
+    for(const control of await page.locator('fieldset button,paint-palette button').all())
+      await expect(control).toBeInViewport({ratio:1});
+    await button(page,'Purple').tap();
+    const rect = (await page.locator('canvas').boundingBox())!;
+    const session = await page.context().newCDPSession(page);
+    for (let i=0;i<6;i++) await session.send('Input.dispatchTouchEvent',{
+      type:i?'touchMove':'touchStart',touchPoints:[{x:rect.x+30+i*30,y:rect.y+50}]
+    });
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await expect(done(page)).toBeEnabled();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(()=>window.scrollY)).toBe(0);
+    await done(page).tap();
+    await expect(page.locator('.match')).toBeVisible();
+    await expect(page.locator('dd').first()).toHaveText('1');
+    await button(page,'Save to Swatch Book').tap();
+    await expect(page.getByText(/Saved to Swatch Book/)).toBeDisabled();
+    await next(page);
+    await book(page);
+    await expect(page.locator('article')).toHaveCount(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+  });
+});
