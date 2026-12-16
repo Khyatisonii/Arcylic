@@ -85,7 +85,39 @@ Trash resets the board. The palette rounds quantities for display only.
 
 ## Mixing and scoring
 
-Each target draws two to four different pigments with one to four units each.
+### Why the original targets repeated
+
+The original generator sampled two, three or four distinct paints uniformly
+and gave each one to four units. That limited the strongest ratio to 4:1.
+Black appeared in 3/8 of recipes on average. Its high absorption in all three
+bands, along with the absorption of complementary pigments, compressed many
+different recipes into similar dark colours. The game only rejected an exact
+repeat of the preceding HEX. The old naming rule used 12 hue sectors and a
+channel spread cutoff of 12, so even #292919 could be called Deep Yellow.
+The issue came from sampling and labelling, not a scoring error.
+
+### Target generation and names
+
+Six recipe families cover strong colours, pure and mixed tints, shades,
+three-colour mixtures and pairs. The generator mixes each candidate with
+the same engine used for player strokes. It aims for CIEDE2000 distances of
+at least 20 from the last target and 10 from the other seven recent targets.
+After 48 attempts it takes the best available candidate. Recent target memory
+lasts for the current page session.
+
+The nearest of 299 locally bundled references supplies the name when its
+distance is below 10 and it passes lightness and chroma checks. Otherwise
+the game describes the Lab lightness, chroma and hue. References label the
+result only. They never supply playable colours or target HEX values.
+
+The [reference list](src/app/shared/utils/colour-references.ts) is curated
+from David Aerne's [color-names dataset](https://github.com/meodai/color-names/tree/df3096f579d6b6affb012958d56b9726c7577998)
+under the [MIT licence](public/color-names-LICENSE.txt). The licence ships with
+the production build. After a first online visit over HTTPS or localhost,
+allow the production service worker to finish caching before going offline.
+The development server does not enable offline caching.
+
+### Pigment model
 Quantities are relative. For each sRGB channel use its encoded value divided by 255
 as effective reflectance R. The fixed palette avoids zero reflectance.
 With equal scattering, average the Kubelka–Munk ratios (1-R)^2/(2R) by quantity.

@@ -1,0 +1,12 @@
+{
+  "index": "/index.html",
+  "assetGroups": [
+    {
+      "name": "colorlab",
+      "installMode": "prefetch",
+      "resources": {
+        "files": ["/index.html", "/*.css", "/*.js", "/favicon.ico", "/color-names-LICENSE.txt"]
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { Paint, paints, palette, Recipe } from '../../../core/models/paint.model';
 import { Target } from '../../../core/models/game.model';
 import { Score } from '../../../core/models/score.model';
-import { hex, rgb } from '../../../shared/utils/color';
+import { hex, rgb } from '../../../shared/utils/rgb';
 import { similarity } from '../../../shared/utils/distance';
 
 // Equal scattering, three effective reflectance bands. Cache K/S per pigment.

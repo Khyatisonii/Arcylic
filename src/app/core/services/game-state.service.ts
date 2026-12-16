@@ -34,9 +34,7 @@ export class GameState {
 
   next() {
     if (!this.result()) return;
-    let next = this.generator.generate();
-    while (next.hex === this.target().hex) next = this.generator.generate();
-    this.target.set(next);
+    this.target.set(this.generator.generate());
     this.result.set(null);
     this.current.set(null);
     this.personalBest.set(false);
