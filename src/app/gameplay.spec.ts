@@ -193,6 +193,63 @@ describe('Painting and gameplay', () => {
     expect(pixel()[3]).toBe(0);
   });
 
+  it('reconstructs the same shaded image after undo, cancellation and resolution changes', () => {
+    spyOn(window,'matchMedia').and.returnValue({matches:true} as MediaQueryList);
+    const {board,canvas,game} = setup();
+    const engine=TestBed.inject(GameEngine);
+    const image=()=>canvas.toDataURL();
+    board.begin('Yellow',{x:.4,y:.5});
+    board.extend({x:.55,y:.54});
+    board.finish();
+    board.begin('Blue',{x:.5,y:.5});
+    board.finish();
+    const original=image();
+    const recipe={Yellow:1,Blue:1};
+    const expected=engine.score(recipe,game.target());
+    board.begin('Black',{x:.48,y:.53});
+    board.finish();
+    expect(image()===original).toBeFalse();
+    board.undo();
+    expect(image()===original).toBeTrue();
+    board.begin('Red',{x:.5,y:.52});
+    board.extend({x:.8,y:.4});
+    board.cancel();
+    expect(image()===original).toBeTrue();
+    for(const [width,height] of [[1800,900],[220,400],[400,200]]) {
+      canvas.style.width=width+'px';
+      canvas.style.height=height+'px';
+      board.resize(canvas);
+      expect(board.recipe()).toEqual(recipe);
+      expect(board.mixture()).toBe(expected.mixture);
+      expect(engine.score(board.recipe(),game.target())).toEqual(expected);
+    }
+    expect(image()===original).toBeTrue();
+    board.halve();
+    expect(image()===original).toBeFalse();
+    expect(board.recipe()).toEqual({Yellow:.5,Blue:.5});
+    game.submit();
+    expect(game.result()).toEqual(expected);
+  });
+
+  it('keeps the full history and exact recipe after fifty overlapping deposits', () => {
+    const {board,canvas}=setup();
+    for(let i=0;i<50;i++) {
+      board.begin(i%2?'Red':'Blue',{x:.5+.1*Math.sin(i),y:.5+.1*Math.cos(i)});
+      board.finish();
+    }
+    const mix=board.mixture();
+    expect(board.recipe()).toEqual({Red:25,Blue:25});
+    canvas.style.width='480px';
+    board.resize(canvas);
+    board.halve();
+    expect(board.mixture()).toBe(mix);
+    for(let i=0;i<10;i++) board.undo();
+    expect(board.recipe()).toEqual({Red:10,Blue:10});
+    expect(board.mixture()).toBe(mix);
+    board.clear();
+    expect(board.recipe()).toEqual({});
+  });
+
   it('scores a completed drag as one unit and resets for the next round', () => {
     const {game,board} = setup();
     const target = game.target();
@@ -215,4 +272,88 @@ describe('Painting and gameplay', () => {
     expect(board.recipe()).toEqual({});
     expect(game.phase()).toBe('READY');
   });
+  describe('renderer frame ownership', () => {
+    function deposit(reduced=false) {
+      const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+      spyOnProperty(media,'matches').and.returnValue(reduced);
+      spyOn(window,'matchMedia').and.returnValue(media);
+      const state=setup();
+      const frames:FrameRequestCallback[]=[];
+      spyOn(window,'requestAnimationFrame').and.callFake(fn=>frames.push(fn)-1);
+      const cancel=spyOn(window,'cancelAnimationFrame');
+      const draw=spyOn(state.canvas.getContext('2d')!,'drawImage').and.callThrough();
+      state.board.begin('Red',{x:.5,y:.5});
+      state.board.finish();
+      expect(cancel).toHaveBeenCalledWith(0);
+      expect(frames.length).toBe(reduced ? 1 : 2);
+      expect(draw).toHaveBeenCalled();
+      draw.calls.reset();
+      return {...state,frames,draw,cancel};
+    }
+
+    it('rejects old frames after resize and replay on the same canvas', () => {
+      const {canvas,board,draw,frames,cancel,pixel}=deposit();
+      canvas.style.width='275px';
+      board.resize(canvas);
+      expect(cancel).toHaveBeenCalledWith(1);
+      expect(draw).toHaveBeenCalled();
+      const before=pixel();
+      draw.calls.reset();
+      frames[1](performance.now());
+      expect(draw).not.toHaveBeenCalled();
+      expect(frames.length).toBe(2);
+      expect(pixel()).toEqual(before);
+      expect(board.recipe()).toEqual({Red:1});
+    });
+
+    it('prevents a stale settle from consuming the next gesture preview', () => {
+      const {board,draw,frames,cancel}=deposit();
+      board.begin('Blue',{x:.3,y:.5});
+      expect(cancel).toHaveBeenCalledWith(1);
+      draw.calls.reset();
+      frames[1](performance.now()+300);
+      expect(draw).not.toHaveBeenCalled();
+      expect(cancel).not.toHaveBeenCalledWith(2);
+      frames[2](performance.now());
+      expect(draw).toHaveBeenCalledTimes(1);
+      board.cancel();
+      expect(board.recipe()).toEqual({Red:1});
+    });
+
+    it('keeps a cleared surface empty when a cancelled frame arrives', () => {
+      const {board,draw,frames,pixel}=deposit();
+      board.clear();
+      frames[1](performance.now());
+      expect(draw).not.toHaveBeenCalled();
+      expect(pixel()[3]).toBe(0);
+      expect(frames.length).toBe(2);
+    });
+
+    it('invalidates both preview and settle on component destruction', () => {
+      const {fixture,draw,frames,cancel}=deposit();
+      fixture.destroy();
+      expect(cancel).toHaveBeenCalledWith(1);
+      frames[0](performance.now());
+      frames[1](performance.now());
+      expect(draw).not.toHaveBeenCalled();
+      expect(frames.length).toBe(2);
+    });
+
+    it('does not reschedule when teardown occurs inside the settling draw', () => {
+      const {fixture,draw,frames}=deposit();
+      draw.and.callFake(()=>fixture.destroy());
+      frames[1](0);
+      expect(draw).toHaveBeenCalledTimes(1);
+      expect(frames.length).toBe(2);
+    });
+
+    it('renders immediately without settling under reduced motion', () => {
+      const {frames,draw,pixel}=deposit(true);
+      frames[0](0);
+      expect(draw).not.toHaveBeenCalled();
+      expect(pixel()[3]).toBe(255);
+      expect(frames.length).toBe(1);
+    });
+  });
+
 });

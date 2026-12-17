@@ -194,6 +194,24 @@ for (const [layout,width,height,dpr] of [
   });
 }
 
+test('reduced motion skips settling and keeps the same final shading and recipe', async ({page})=>{
+  const canvas=page.locator('canvas');
+  const snapshot=()=>canvas.evaluate(c=>(c as HTMLCanvasElement).toDataURL());
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await button(page,'Red').click();
+  await canvas.click();
+  const still=await snapshot();
+  await expect(page.locator('.mix code')).toHaveText('#E53935');
+  await page.waitForTimeout(260);
+  expect((await snapshot())===still).toBe(true);
+  await button(page,'Trash').click();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await canvas.click();
+  await expect.poll(async()=> (await snapshot())===still).toBe(true);
+  await expect(page.locator('paint-palette b')).toHaveText('×1');
+  await expect(page.locator('.mix code')).toHaveText('#E53935');
+});
+
 test('the rim rejects mouse input and a pen can leave and return in one deposit',async ({page}) => {
   const canvas = page.locator('canvas');
   const rect = (await canvas.boundingBox())!;
