@@ -17,7 +17,7 @@ StorageService.write serializes the whole version 1 object on record, save and r
 
 ## Leaving a round
 
-Only the PAINTING phase registers a native beforeunload handler. A completed deposit activates it. An uncommitted first stroke or cancelled preview alone does not. Undoing the last deposit, clearing, submitting or destroying the view removes the handler. Next round and Change mode stay within the app.
+Selecting a mode creates a target and registers a native beforeunload handler. It stays active on an empty board, including after Trash, cancellation or undoing the last deposit. Submission and teardown remove the handler. Next round protects the new target immediately. Change mode leaves the chooser unguarded.
 
 The browser controls the prompt and requires prior interaction. Some browsers, especially on mobile, may skip the event when closing or killing a tab. Choosing to leave still discards unfinished paint. There is no session recovery or write to history before submission.
 

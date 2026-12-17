@@ -68,34 +68,45 @@ for (const mode of ['Easy','Hard']) {
   });
 }
 
-test('native leave warning protects unfinished paint only',async ({page})=>{
+test('native leave warning follows the round even without paint',async ({page})=>{
   const prompts:string[]=[];
   page.on('dialog',async dialog=>{
     prompts.push(dialog.type());
     await dialog.accept();
   });
-  await page.goto('/');
-  const start=()=>page.getByRole('button',{name:'Hard',exact:true}).click();
+  const button=(name:string|RegExp)=>page.getByRole('button',{name});
+  const start=()=>button('Hard').click();
   const paint=()=>page.locator('canvas').click();
+  const reload=async (warn:boolean)=>{
+    prompts.length=0;
+    await page.reload();
+    await expect(button('Hard')).toBeVisible();
+    expect(prompts).toEqual(warn ? ['beforeunload'] : []);
+  };
+  await page.goto('/');
+  await reload(false);
+  for (const mode of ['Easy','Hard']) {
+    await button(mode).click();
+    await reload(true);
+  }
+  for (const action of ['Trash','Undo']) {
+    await start();
+    await paint();
+    await button(action).click();
+    await expect(button(/Done/)).toBeDisabled();
+    await reload(true);
+  }
+  for (const action of ['Submitted','Change mode','Next round']) {
+    await start();
+    await paint();
+    await button(/Done/).click();
+    await expect(page.getByRole('dialog',{name:'Round result'})).toBeVisible();
+    if (action!=='Submitted') await button(action).click();
+    await reload(action==='Next round');
+  }
+  prompts.length=0;
   await start();
-  await page.reload();
-  expect(prompts).toEqual([]);
-  await start();
-  await paint();
-  await page.reload();
-  expect(prompts).toEqual(['beforeunload']);
-  await start();
-  await paint();
-  await page.getByRole('button',{name:'Trash'}).click();
-  await page.reload();
-  await start();
-  await paint();
-  await page.getByRole('button',{name:/Done/}).click();
-  await expect(page.getByRole('dialog',{name:'Round result'})).toBeVisible();
-  await page.reload();
-  await start();
-  expect(prompts).toEqual(['beforeunload']);
   await paint();
   await page.goto('about:blank');
-  expect(prompts).toEqual(['beforeunload','beforeunload']);
+  expect(prompts).toEqual(['beforeunload']);
 });

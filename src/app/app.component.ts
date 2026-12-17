@@ -1,5 +1,5 @@
 import { ModePicker } from './mode-picker';
-import { ChangeDetectorRef, Component, effect, inject, viewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, viewChild } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { GameState } from './core/services/game-state.service';
 import { PaintingEngineService } from './features/game/services/painting-engine.service';
@@ -21,20 +21,6 @@ export class AppComponent {
 
   private readonly changes = inject(ChangeDetectorRef);
   private readonly picker = viewChild(ModePicker);
-
-  constructor() {
-    effect(cleanup => {
-      if (this.game.phase() !== 'PAINTING') return;
-      const warn = (event: BeforeUnloadEvent) => {
-        // Submission or clearing can precede the effect's cleanup.
-        if (this.game.phase() !== 'PAINTING') return;
-        event.preventDefault();
-        event.returnValue = true;
-      };
-      window.addEventListener('beforeunload', warn);
-      cleanup(() => window.removeEventListener('beforeunload', warn));
-    });
-  }
 
   changeMode(dialog: HTMLDialogElement) {
     const previous = this.game.difficulty();
