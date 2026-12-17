@@ -29,4 +29,10 @@ The sheet shows the first twelve rounds followed by selected examples by categor
 
 487 recipes used more than 64 white units, up to 128. Literal recreation can be tedious at one deposit per unit. For a 1:128 tint, one coloured deposit followed by seven Toss Half actions and one white deposit gives the same ratio in nine actions. This shortcut does not apply unchanged to every ratio.
 
-No confirmed defect warranted product changes. These results describe a fixed sample and selected visual checks, not exhaustive naming accuracy.
+## Conclusion
+
+**The distance thresholds are best-effort targets.** The generator aims for ΔE00 of at least 20 from the previous target and at least 10 from each of the other seven recent targets. All comparisons met those thresholds in one deterministic sequence of 5,000 rounds using seed 87. This run gives no estimate of the violation rate across independent random sequences.
+
+If none of 48 candidates meets both thresholds, the generator returns the candidate with the best relative separation among those evaluated. It can fall below a threshold or repeat a previous target exactly. With randomness fixed at zero, five of twelve rounds exhausted the search and the sequence included consecutive repeats of #E63D32.
+
+The audit supports leaving the algorithm unchanged. It establishes neither guaranteed separation nor exhaustive naming accuracy.
