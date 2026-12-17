@@ -47,7 +47,7 @@ import { insideWell, wellRadius } from '../services/mixing-surface';
         0 2px 2px white,0 -1px 1px #9994;
     }
     canvas { display:block;width:100%;height:100%;border-radius:inherit;touch-action:none;cursor:none;
-      filter:drop-shadow(0 1px 2px #29233238);clip-path:inset(0 round var(--well-radius)); }
+      filter:drop-shadow(1px 1.5px 1px #341e143d) drop-shadow(2px 4px 3px #261a1426);clip-path:inset(0 round var(--well-radius)); }
     svg { position:absolute;pointer-events:none;width:clamp(15px,2.5vh,22px);transform-origin:50% 0;
       transform:translateX(-50%) rotate(-24deg);filter:drop-shadow(5px 8px 4px #39211442);z-index:2; }
     svg {will-change:transform} svg[hidden] {display:none}
