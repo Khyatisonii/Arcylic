@@ -20,14 +20,65 @@ describe('Painting and gameplay', () => {
     return { game, board, canvas, pixel, root, fixture };
   }
 
-  it('matches hit testing to the well clip across aspect ratios', () => {
+  it('includes exact edges symmetrically and rejects points just beyond them', () => {
+    for (const [x,y] of [[0,.5],[.064,.2],[.128,.1],[.32,0],[.5,0]]) {
+      for (const u of [x,1-x]) for (const v of [y,1-y]) {
+        expect(insideWell({x:u,y:v})).withContext(`edge ${u},${v}`).toBeTrue();
+        const step = v === .5 ? {x:u === 0 ? -1e-8 : 1e-8,y:0}
+          : {x:0,y:v < .5 ? -1e-8 : 1e-8};
+        expect(insideWell({x:u+step.x,y:v+step.y})).toBeFalse();
+        expect(insideWell({x:u-step.x,y:v-step.y})).toBeTrue();
+      }
+    }
+  });
+
+  it('matches the Canvas clip either side of each curved end even at extreme aspect ratios', () => {
     const {canvas} = setup();
     const ctx = canvas.getContext('2d')!;
-    for (const [w,h] of [[280,420],[1600,400]]) {
+    for (const [w,h] of [[283,219],[1165,269],[340,90],[96,2048],[2048,96]]) {
       const path = wellPath(w,h);
-      for (const point of [{x:.02,y:.02},{x:.04,y:.5},{x:.5,y:.01},{x:.93,y:.1},{x:.8,y:.85}]) {
-        expect(ctx.isPointInPath(path,point.x*w,point.y*h)).toBe(insideWell(point));
+      // Known points on the 32% × 50% end arcs, offset by two backing pixels.
+      for (const [x,y] of [[.064,.2],[.128,.1],[.32,0],[.5,0]]) {
+        for (const u of [x,1-x]) for (const v of [y,1-y]) {
+          for (const sign of [-1,1]) {
+            const py = v*h + (v < .5 ? sign : -sign)*2;
+            const label = `${w}×${h} at ${u*w},${py}`;
+            expect(insideWell({x:u,y:py/h})).withContext(label).toBe(sign===1);
+            expect(ctx.isPointInPath(path,u*w,py)).withContext(label).toBe(sign===1);
+          }
+        }
       }
+    }
+  });
+
+  it('keeps off-centre deposit positions and fractional quantities through repeated resizes', () => {
+    const {board,canvas} = setup();
+    const left = {x:.22,y:.31}, right = {x:.76,y:.69};
+    board.begin('Red',left);
+    board.finish();
+    board.halve();
+    board.begin('Blue',right);
+    board.finish();
+    const mix = board.mixture();
+    for (const [width,height] of [[283,219],[340,90],[1165,269],[219,420],[283,219]]) {
+      canvas.style.width = width+'px';
+      canvas.style.height = height+'px';
+      board.resize(canvas);
+      const {width:w,height:h} = canvas;
+      const data = canvas.getContext('2d')!.getImageData(0,0,w,h).data;
+      // Measure both dab centres from their actual painted extents.
+      for (const [side,point] of [left,right].entries()) {
+        let minX=w, minY=h, maxX=-1, maxY=-1;
+        for (let y=0;y<h;y++) for (let x=Math.floor(side*w/2);x<Math.floor((side+1)*w/2);x++) {
+          if (data[4*(y*w+x)+3] < 128) continue;
+          minX=Math.min(minX,x); maxX=Math.max(maxX,x);
+          minY=Math.min(minY,y); maxY=Math.max(maxY,y);
+        }
+        expect(Math.abs((minX+maxX+1)/2-point.x*w)).toBeLessThanOrEqual(1);
+        expect(Math.abs((minY+maxY+1)/2-point.y*h)).toBeLessThanOrEqual(1);
+      }
+      expect(board.recipe()).toEqual({Red:.5,Blue:1});
+      expect(board.mixture()).toBe(mix);
     }
   });
 

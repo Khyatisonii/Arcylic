@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { insideWell } from '../src/app/features/game/services/mixing-surface';
 
 const button = (page:Page, name:string) => page.getByRole('button',{name,exact:true});
 const book = (page:Page) => button(page,'Swatch Book').click();
@@ -144,6 +145,54 @@ test('refresh recovers from damaged storage',async ({page}) => {
     await save(page);
   }
 });
+
+for (const [layout,width,height,dpr] of [
+  ['portrait',320,568,2], ['desktop',1280,800,1], ['landscape',568,320,2]
+] as const) {
+  test.describe(`well geometry in ${layout}`, () => {
+    test.use({viewport:{width,height},deviceScaleFactor:dpr,isMobile:dpr===2,hasTouch:dpr===2});
+    test('aligns the CSS well, pointer boundary and painted pixels',async ({page})=>{
+      const canvas = page.locator('canvas');
+      await expect.poll(()=>canvas.evaluate(node=>{
+        const el=node as HTMLCanvasElement;
+        const rect=el.getBoundingClientRect();
+        return el.width===Math.round(rect.width*devicePixelRatio) &&
+          el.height===Math.round(rect.height*devicePixelRatio);
+      })).toBe(true);
+      const rect=(await canvas.boundingBox())!;
+      expect(await page.locator('.well').boundingBox()).toEqual(rect);
+      await expect(page.locator('.well')).toHaveCSS('border-top-left-radius','32% 50%');
+      // Probe either side of the true curve, beyond the anti-aliased fringe.
+      const probes = [];
+      for (const [x,y] of [[.064,.2],[.128,.1],[.32,0],[.5,0]]) {
+        for (const u of [x,1-x]) for (const v of [y,1-y]) {
+          for (const delta of [-3,3]) {
+            const point={x:u,y:v+(v<.5 ? delta : -delta)/rect.height};
+            expect(insideWell(point)).toBe(delta>0);
+            probes.push(point);
+          }
+        }
+      }
+      const hits=await canvas.evaluate((el,points)=>{
+        const r=el.getBoundingClientRect();
+        return points.map(p=>document.elementFromPoint(r.x+p.x*r.width,r.y+p.y*r.height)===el);
+      },probes);
+      expect(hits).toEqual(probes.map(insideWell));
+
+      const x=rect.width*.128, edge=rect.height*.1;
+      await page.mouse.click(rect.x+x,rect.y+edge-3);
+      await expect(done(page)).toBeDisabled();
+      await page.mouse.click(rect.x+x,rect.y+edge+2);
+      await expect(page.locator('paint-palette b')).toHaveText('×1');
+      const alpha=await canvas.evaluate(node=>{
+        const el=node as HTMLCanvasElement;
+        const ctx=el.getContext('2d')!;
+        return [-3,3].map(d=>ctx.getImageData(el.width*.128,el.height*.1+d*devicePixelRatio,1,1).data[3]);
+      });
+      expect(alpha).toEqual([0,255]);
+    });
+  });
+}
 
 test('the rim rejects mouse input and a pen can leave and return in one deposit',async ({page}) => {
   const canvas = page.locator('canvas');
