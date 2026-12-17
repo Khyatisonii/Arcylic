@@ -151,17 +151,36 @@ test('resize during a drag preserves the stroke',async ({page}) => {
   await page.mouse.move(rect.x+45,rect.y+50);
   await page.mouse.down();
   await page.mouse.move(rect.x+180,rect.y+50,{steps:8});
-  const diameter = await canvas.evaluate(c => Math.min((c as HTMLCanvasElement).width,(c as HTMLCanvasElement).height)*.16);
-  const expected = 1 + 4*135/(Math.PI*diameter);
-  await expect(page.locator('paint-palette b')).toHaveText('×'+Number(expected.toFixed(2)));
-  const amount = await page.locator('paint-palette b').innerText();
+  const counts = page.locator('paint-palette b');
+  await expect(counts).toHaveCount(0);
   await page.setViewportSize({width:780,height:700});
+  await expect(counts).toHaveCount(0);
   await page.mouse.up();
   await expect(done(page)).toBeEnabled();
-  await expect(page.locator('paint-palette b')).toHaveText(amount);
+  await expect(counts).toHaveText('×1');
   await page.setViewportSize({width:960,height:680});
-  await expect(page.locator('paint-palette b')).toHaveText(amount);
+  await expect(counts).toHaveText('×1');
+  await canvas.click();
+  await expect(counts).toHaveText('×2');
+  await button(page,'Undo').click();
+  await expect(counts).toHaveText('×1');
   await expect(done(page)).toBeEnabled();
+});
+
+test('losing mouse capture discards the preview even after release', async ({page}) => {
+  const canvas = page.locator('canvas');
+  await canvas.click();
+  await canvas.evaluate(element => element.addEventListener('pointermove', event => {
+    element.releasePointerCapture((event as PointerEvent).pointerId);
+  },{once:true}));
+  await page.mouse.down();
+  const rect = (await canvas.boundingBox())!;
+  await page.mouse.move(rect.x+40,rect.y+40,{steps:4});
+  await page.mouse.up();
+  await expect(done(page)).toBeEnabled();
+  await expect(page.locator('paint-palette b')).toHaveText('×1');
+  await button(page,'Undo').click();
+  await expect(page.locator('paint-palette b')).toHaveCount(0);
 });
 
 test.describe('mobile',()=>{
@@ -177,7 +196,15 @@ test.describe('mobile',()=>{
     for (let i=0;i<6;i++) await session.send('Input.dispatchTouchEvent',{
       type:i?'touchMove':'touchStart',touchPoints:[{x:rect.x+30+i*30,y:rect.y+50}]
     });
+    const counts = page.locator('paint-palette b');
+    await expect(counts).toHaveCount(0);
     await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await expect(counts).toHaveText('×1');
+    await page.locator('canvas').tap();
+    await expect(counts).toHaveText('×2');
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:rect.x+60,y:rect.y+60}]});
+    await session.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+    await expect(counts).toHaveText('×2');
     await expect(done(page)).toBeEnabled();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
     expect(await page.evaluate(()=>window.scrollY)).toBe(0);

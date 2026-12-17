@@ -72,10 +72,10 @@ a warning and keep changes in memory. There is no cross-device sync.
 
 ## Painting
 
-A tap deposits one brushful. For a stroke of length L and diameter D the
-swept area is approximated as a circular dab plus L × D. In brushfuls this is
-1 + 4L/(πD). Retracing adds paint. The model counts the full brush footprint
-even along the edge. Coordinates are normalized for replay after resizing.
+Each completed tap or drag deposits one unit of the selected pigment.
+Movement shapes the preview. Release commits it once. Cancellation or lost
+pointer capture before release discards it. To add another unit, start a new
+gesture. Coordinates are normalized for replay after resizing.
 The score uses all pigments, including separate strokes. New crossings show
 the running mixture and untouched paper receives the selected paint.
 

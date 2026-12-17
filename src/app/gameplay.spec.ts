@@ -55,7 +55,52 @@ describe('Painting and gameplay', () => {
     expect(board.recipe()).toEqual({});
   });
 
-  it('deposits by distance, locks scoring and resets for the next round', () => {
+  it('counts completed gestures once, regardless of samples or duplicate releases', () => {
+    const {board} = setup();
+    for (const [index,samples] of [0,1,100].entries()) {
+      const before = board.recipe();
+      board.begin('Red',{x:.1,y:.5});
+      for (let i=1;i<=samples;i++) board.extend({x:.1+.8*i/samples,y:.5});
+      expect(board.recipe()).toEqual(before);
+      board.finish();
+      board.finish();
+      expect(board.recipe()).toEqual({Red:index+1});
+    }
+    board.undo();
+    board.begin('Blue',{x:.5,y:.5});
+    board.finish();
+    const mix = board.mixture();
+    board.halve();
+    expect(board.recipe()).toEqual({Red:1,Blue:.5});
+    expect(board.mixture()).toBe(mix);
+    board.begin('Red',{x:.5,y:.5});
+    board.finish();
+    expect(board.recipe()).toEqual({Red:2,Blue:.5});
+    board.undo();
+    board.halve();
+    board.undo();
+    expect(board.recipe()).toEqual({Red:.5});
+  });
+
+  it('discards a cancelled preview and preserves the previous pixels and history', () => {
+    const {board,pixel,canvas} = setup();
+    board.begin('Red',{x:.5,y:.5});
+    board.finish();
+    board.begin('Blue',{x:.5,y:.5});
+    canvas.style.width = '300px';
+    board.resize(canvas);
+    expect(pixel()).toEqual([...rgb(TestBed.inject(GameEngine).mix({Red:1,Blue:1})!),255]);
+    expect(board.recipe()).toEqual({Red:1});
+    board.cancel();
+    board.finish();
+    expect(pixel()).toEqual([...rgb(paints.Red),255]);
+    expect(board.recipe()).toEqual({Red:1});
+    board.undo();
+    expect(board.recipe()).toEqual({});
+    expect(pixel()[3]).toBe(0);
+  });
+
+  it('scores a completed drag as one unit and resets for the next round', () => {
     const {game,board} = setup();
     const target = game.target();
     game.submit();
@@ -63,7 +108,7 @@ describe('Painting and gameplay', () => {
     board.begin('Green',{x:.2,y:.5});
     board.extend({x:.8,y:.5});
     board.finish();
-    expect(board.recipe().Green!).toBeGreaterThan(1);
+    expect(board.recipe()).toEqual({Green:1});
     const recipe = board.recipe();
     game.submit();
     expect(game.result()).toEqual(TestBed.inject(GameEngine).score(recipe,target));
