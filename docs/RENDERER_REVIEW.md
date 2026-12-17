@@ -54,3 +54,20 @@ Relief is bounded to approximately 540,000 samples and up to 1.25 samples per CS
 The tradeoff is greater CPU cost for deposit and replay, particularly large, long paths. At large dimensions the relief buffer is scaled up and the silhouette can soften. Full history replay remains linear in the work required to draw all segments. The resolution cap is the fallback for large or dense screens. The observed continuous frame intervals support keeping Canvas 2D without a WebGL dependency. Validate on a physical mid-range phone before claiming the proposed 33 ms mobile budget.
 
 This models the look of wet material. There is no fluid transport, drying or true 3D geometry. The mix at crossings uses the same running recipe as the game. The engine still scores all deposits, including visually separate ones.
+
+## PR #13 lifecycle and Android readiness review
+
+Preview and 190 ms settling callbacks now carry a generation number. Cancellation invalidates it even if the browser has already delivered a callback. Frame ID zero is valid. Clear cancels work and leaves the renderer reusable. Destruction permanently stops scheduling and drawing. A settling callback checks that it still owns the deposit after drawing, before resetting the mask or scheduling another frame.
+
+Six deterministic Angular tests exercise resize with replay on the same canvas, a new gesture followed by cancellation, clear, destruction with pending callbacks, destruction inside a draw and reduced motion. They deliberately invoke cancelled callbacks without relying on timer delays.
+
+### Physical-device risks
+
+The measurements above are from the original renderer comparison on desktop Chrome. Mobile viewport emulation does not establish Android performance.
+
+- A diagonal sweep scans its bounding rectangle. Preview coalesces draws but still processes every input segment synchronously. A dense retrace can repeat the scan even where the mask rejects changes.
+- During settling each frame shades the union rectangle for the entire gesture, potentially most of the relief buffer. The 190 ms duration limits animation time, not the cost of a single frame.
+- Undo and Toss Half rebuild the remaining history synchronously. Repeated commands can compound replay time. History grows with sampled points even when paint overlaps.
+- Each distinct backing size triggers allocation and replay. Rotation can produce intermediate sizes and transient memory pressure while prior buffers await garbage collection. Cancellation prevents obsolete draws but does not eliminate allocation cost.
+
+Before setting a device budget, profile a physical mid-range Android phone in Chrome with long diagonal drags, dense loops, repeated Undo and Toss Half after 50 or more deposits, and rotations during settling. Record frame intervals, input delay, replay duration and peak memory. Check that quantities and normalized positions survive rotation. No physical Android measurements were collected in this review.

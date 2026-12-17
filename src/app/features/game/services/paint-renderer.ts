@@ -63,7 +63,9 @@ export class PaintRenderer {
   private readonly radius:number;
   private deposit?:Deposit;
   private dirty?:Bounds;
-  private frame = 0;
+  private frame?:number;
+  private generation = 0;
+  private destroyed = false;
   private settling?:Bounds;
   private readonly motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -149,7 +151,24 @@ export class PaintRenderer {
   }
 
   preview() {
-    if (!this.frame) this.frame=requestAnimationFrame(()=>this.flush());
+    if (this.frame === undefined) this.schedule(()=>this.flush());
+  }
+
+  private schedule(callback:FrameRequestCallback) {
+    if (this.destroyed) return;
+    const generation=++this.generation;
+    this.frame=requestAnimationFrame(now=>{
+      // A cancelled callback must never consume a newer frame on this canvas.
+      if (generation!==this.generation) return;
+      this.frame=undefined;
+      callback(now);
+    });
+  }
+
+  private cancelFrame() {
+    ++this.generation;
+    if (this.frame!==undefined) cancelAnimationFrame(this.frame);
+    this.frame=undefined;
   }
 
   commit(replay=false) {
@@ -167,7 +186,9 @@ export class PaintRenderer {
       const t=this.motion.matches ? 1 : Math.min(1,Math.max(0,(now-start)/190));
       this.dirty=bounds;
       this.flush((1-t)**2);
-      if (t<1) this.frame=requestAnimationFrame(settle);
+      // Drawing may have triggered teardown or replacement of this deposit.
+      if (this.settling!==bounds) return;
+      if (t<1) this.schedule(settle);
       else {
         this.settling=undefined;
         this.resetMask(bounds);
@@ -190,7 +211,8 @@ export class PaintRenderer {
   }
 
   clear() {
-    this.destroy();
+    if (this.destroyed) return;
+    this.cancelFrame();
     this.deposit=undefined;
     this.settling=undefined;
     this.mask.fill(0);
@@ -212,14 +234,17 @@ export class PaintRenderer {
   }
 
   destroy() {
-    cancelAnimationFrame(this.frame);
-    this.frame=0;
+    this.destroyed=true;
+    this.cancelFrame();
+    this.settling=undefined;
+    this.dirty=undefined;
   }
 
   // One upper-left softbox. The slope controls diffuse falloff and a broad
   // reflected lobe with a smaller hot centre. Shadows follow the same light.
   flush(pulse=0) {
-    this.destroy();
+    if (this.destroyed) return;
+    this.cancelFrame();
     const b=this.dirty;
     if (!b) return;
     this.dirty=undefined;
