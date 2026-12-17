@@ -6,7 +6,6 @@ interface Point { x: number; y: number }
 interface Stroke {
   paint: Paint;
   points: Point[];
-  units: number;
   fraction: number;
 }
 
@@ -14,8 +13,7 @@ interface Stroke {
 export class PaintingEngineService {
   private engine = inject(GameEngine);
   private history: Stroke[] = [];
-  private active?: Stroke;
-  private before: Recipe = {};
+  private active?: { stroke: Stroke; recipe: Recipe; mix: string };
   private base = document.createElement('canvas');
   private surface?: HTMLCanvasElement;
   private frame = 0;
@@ -39,35 +37,43 @@ export class PaintingEngineService {
 
   begin(paint: Paint, point: Point) {
     if (this.locked() || this.active || !this.surface) return;
-    this.before = this.recipe();
-    this.active = { paint, points:[point], units:1, fraction:1 };
+    // Preview one deposit. Only a completed gesture publishes its recipe.
+    const recipe = this.engine.add(this.recipe(), paint, 1);
+    this.active = {
+      stroke: { paint, points:[point], fraction:1 },
+      recipe, mix: this.engine.mix(recipe)!
+    };
     this.drawing.set(true);
     this.update();
   }
 
-  extend(point: Point, pointerTravel = Infinity) {
-    const stroke = this.active;
+  extend(point: Point) {
+    const stroke = this.active?.stroke;
     if (!stroke) return;
     const prev = stroke.points[stroke.points.length-1];
-    const length = Math.min(pointerTravel,
-      Math.hypot((point.x-prev.x)*this.base.width, (point.y-prev.y)*this.base.height));
-    if (!length) return;
-    // Swept area (length * diameter) divided by the area of a dab.
-    stroke.units += 4*length/(Math.PI*this.diameter);
+    if (point.x === prev.x && point.y === prev.y) return;
     stroke.points.push(point);
     this.update();
   }
 
   private update() {
-    const stroke = this.active!;
-    this.recipe.set(this.engine.add(this.before, stroke.paint, stroke.units));
     if (!this.frame) this.frame = requestAnimationFrame(() => this.present());
   }
 
   finish() {
     if (!this.active) return;
-    this.history.push(this.active);
-    this.render(this.base,this.active,this.mixture()!);
+    const {stroke,recipe,mix} = this.active;
+    this.history.push(stroke);
+    this.recipe.set(recipe);
+    this.render(this.base,stroke,mix);
+    this.endPreview();
+  }
+
+  cancel() {
+    if (this.active) this.endPreview();
+  }
+
+  private endPreview() {
     this.active = undefined;
     this.drawing.set(false);
     this.present();
@@ -95,12 +101,10 @@ export class PaintingEngineService {
     this.base.getContext('2d')!.clearRect(0,0,this.base.width,this.base.height);
     let recipe: Recipe = {};
     for (const stroke of this.history) {
-      recipe = this.engine.add(recipe,stroke.paint,stroke.units*stroke.fraction);
+      recipe = this.engine.add(recipe,stroke.paint,stroke.fraction);
       this.render(this.base,stroke,this.engine.mix(recipe)!);
     }
-    this.before = recipe;
-    if (this.active) this.update();
-    else this.recipe.set(recipe);
+    this.recipe.set(recipe);
     this.present();
   }
 
@@ -111,7 +115,7 @@ export class PaintingEngineService {
     const ctx = this.surface.getContext('2d')!;
     ctx.clearRect(0,0,this.base.width,this.base.height);
     ctx.drawImage(this.base,0,0);
-    if (this.active) this.render(this.surface,this.active,this.mixture()!);
+    if (this.active) this.render(this.surface,this.active.stroke,this.active.mix);
   }
 
   private render(canvas: HTMLCanvasElement, stroke: Stroke, mix: string) {

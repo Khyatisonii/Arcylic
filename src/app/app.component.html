@@ -58,7 +58,7 @@
 <dialog #help aria-label="Menu">
   <button (click)="help.close(); stats.showModal()">Statistics</button>
   <h2>How to play</h2>
-  <p>Pick a paint, then tap or drag on the canvas. Longer strokes add more paint. Cross wet strokes to see them blend.</p>
+  <p>Pick a paint, then tap or drag on the canvas. Each release adds one unit, however far you drag. Cross wet strokes to see them blend.</p>
   <p>Compare Your Mix with the target. Toss half to make the next stroke count more. Done scores all the paint on your canvas.</p>
   <button class="gold" (click)="help.close()">Back to painting</button>
 </dialog>

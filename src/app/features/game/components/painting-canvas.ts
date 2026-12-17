@@ -71,7 +71,7 @@ export class PaintingCanvas implements AfterViewInit {
   }
 
   start(event: PointerEvent) {
-    if (event.button !== 0 || this.pointer !== undefined || this.board.locked()) return;
+    if (!event.isPrimary || event.button !== 0 || this.pointer !== undefined || this.board.locked()) return;
     const canvas = this.canvas.nativeElement;
     canvas.setPointerCapture(event.pointerId);
     this.pointer = event.pointerId;
@@ -82,16 +82,19 @@ export class PaintingCanvas implements AfterViewInit {
     if (this.pointer === undefined) this.point(event);
     else if (this.pointer === event.pointerId) {
       // A resized canvas can move under a stationary pointer.
-      const travel = Math.hypot(event.clientX-this.lastX,event.clientY-this.lastY);
-      if (travel) this.board.extend(this.point(event),travel*devicePixelRatio);
+      if (event.clientX !== this.lastX || event.clientY !== this.lastY) this.board.extend(this.point(event));
     }
   }
 
   stop(event: PointerEvent) {
     if (event.pointerId !== this.pointer) return;
-    if (event.type === 'pointerup') this.move(event);
+    if (event.type === 'pointerup') {
+      this.move(event);
+      this.board.finish();
+    } else {
+      this.board.cancel();
+    }
     this.pointer = undefined;
-    this.board.finish();
     this.hidden = event.pointerType !== 'mouse';
   }
 
