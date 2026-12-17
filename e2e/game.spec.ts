@@ -145,12 +145,36 @@ test('refresh recovers from damaged storage',async ({page}) => {
   }
 });
 
+test('the rim rejects mouse input and a pen can leave and return in one deposit',async ({page}) => {
+  const canvas = page.locator('canvas');
+  const rect = (await canvas.boundingBox())!;
+  const counts = page.locator('paint-palette b');
+  await page.mouse.click(rect.x+2,rect.y+2);
+  await page.mouse.click(rect.x+rect.width/2,rect.y-4);
+  await expect(counts).toHaveCount(0);
+  const session = await page.context().newCDPSession(page);
+  const pen = (type:'mousePressed'|'mouseMoved'|'mouseReleased',x:number,y:number) =>
+    session.send('Input.dispatchMouseEvent',{type,pointerType:'pen',button:'left',
+      buttons:type==='mouseReleased'?0:1,x:rect.x+x*rect.width,y:rect.y+y*rect.height});
+  await pen('mousePressed',.25,.5);
+  await pen('mouseMoved',.01,.01);
+  await pen('mouseMoved',.75,.5);
+  await pen('mouseReleased',.75,.5);
+  await expect(counts).toHaveText('×1');
+  expect(await canvas.evaluate(c => {
+    const el = c as HTMLCanvasElement;
+    return [.25,.5,.75].map(x => el.getContext('2d')!.getImageData(el.width*x,el.height/2,1,1).data[3]);
+  })).toEqual([255,0,255]);
+  await button(page,'Undo').click();
+  await expect(counts).toHaveCount(0);
+});
+
 test('resize during a drag preserves the stroke',async ({page}) => {
   const canvas = page.locator('canvas');
   const rect = (await canvas.boundingBox())!;
-  await page.mouse.move(rect.x+45,rect.y+50);
+  await page.mouse.move(rect.x+rect.width*.25,rect.y+rect.height*.5);
   await page.mouse.down();
-  await page.mouse.move(rect.x+180,rect.y+50,{steps:8});
+  await page.mouse.move(rect.x+rect.width*.6,rect.y+rect.height*.5,{steps:8});
   const counts = page.locator('paint-palette b');
   await expect(counts).toHaveCount(0);
   await page.setViewportSize({width:780,height:700});
@@ -185,6 +209,26 @@ test('losing mouse capture discards the preview even after release', async ({pag
 
 test.describe('mobile',()=>{
   test.use({viewport:{width:320,height:568},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  test('touch stays in the well and survives rotation',async ({page})=>{
+    const canvas = page.locator('canvas');
+    const rect = (await canvas.boundingBox())!;
+    expect(rect.width).toBeGreaterThan(270);
+    expect(rect.height).toBeGreaterThan(180);
+    await page.touchscreen.tap(rect.x+3,rect.y+3);
+    await expect(done(page)).toBeDisabled();
+    await page.touchscreen.tap(rect.x+.35*rect.width,rect.y+.5*rect.height);
+    await expect(page.locator('paint-palette b')).toHaveText('×1');
+    for (const [width,height] of [[568,320],[320,568]]) {
+      await page.setViewportSize({width,height});
+      await expect.poll(()=>canvas.evaluate(c=>{
+        const el=c as HTMLCanvasElement;
+        return el.width===Math.round(el.getBoundingClientRect().width*devicePixelRatio) &&
+          el.getContext('2d')!.getImageData(el.width*.35,el.height*.5,1,1).data[3]===255;
+      })).toBe(true);
+      await expect(page.locator('paint-palette b')).toHaveText('×1');
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    }
+  });
   test('narrow layout and touch input',async ({page})=>{
     const palette = page.locator('paint-palette button');
     await expect(palette).toHaveCount(8);

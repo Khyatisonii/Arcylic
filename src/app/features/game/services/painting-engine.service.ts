@@ -1,11 +1,11 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Paint, paints, Recipe } from '../../../core/models/paint.model';
 import { GameEngine } from './game-engine.service';
+import { insideWell, Point, wellPath } from './mixing-surface';
 
-interface Point { x: number; y: number }
 interface Stroke {
   paint: Paint;
-  points: Point[];
+  segments: Point[][];
   fraction: number;
 }
 
@@ -13,7 +13,8 @@ interface Stroke {
 export class PaintingEngineService {
   private engine = inject(GameEngine);
   private history: Stroke[] = [];
-  private active?: { stroke: Stroke; recipe: Recipe; mix: string };
+  private active?: { stroke: Stroke; recipe: Recipe; mix: string; outside: boolean };
+  private boundary = new Path2D();
   private base = document.createElement('canvas');
   private surface?: HTMLCanvasElement;
   private frame = 0;
@@ -32,15 +33,16 @@ export class PaintingEngineService {
     this.surface = canvas;
     this.base.width = canvas.width = w;
     this.base.height = canvas.height = h;
+    this.boundary = wellPath(w,h);
     this.replay();
   }
 
   begin(paint: Paint, point: Point) {
-    if (this.locked() || this.active || !this.surface) return;
+    if (this.locked() || this.active || !this.surface || !insideWell(point)) return;
     // Preview one deposit. Only a completed gesture publishes its recipe.
     const recipe = this.engine.add(this.recipe(), paint, 1);
     this.active = {
-      stroke: { paint, points:[point], fraction:1 },
+      stroke: { paint, segments:[[point]], fraction:1 }, outside:false,
       recipe, mix: this.engine.mix(recipe)!
     };
     this.drawing.set(true);
@@ -48,11 +50,22 @@ export class PaintingEngineService {
   }
 
   extend(point: Point) {
-    const stroke = this.active?.stroke;
-    if (!stroke) return;
-    const prev = stroke.points[stroke.points.length-1];
-    if (point.x === prev.x && point.y === prev.y) return;
-    stroke.points.push(point);
+    const active = this.active;
+    if (!active) return;
+    if (!insideWell(point)) {
+      active.outside = true;
+      return;
+    }
+    const segments = active.stroke.segments;
+    if (active.outside) {
+      segments.push([point]);
+      active.outside = false;
+    } else {
+      const points = segments[segments.length-1];
+      const prev = points[points.length-1];
+      if (point.x === prev.x && point.y === prev.y) return;
+      points.push(point);
+    }
     this.update();
   }
 
@@ -120,17 +133,24 @@ export class PaintingEngineService {
 
   private render(canvas: HTMLCanvasElement, stroke: Stroke, mix: string) {
     const ctx = canvas.getContext('2d')!;
-    const {width:w,height:h} = canvas;
+    ctx.save();
+    ctx.clip(this.boundary);
+    for (const points of stroke.segments) this.renderSegment(ctx,stroke,points,mix);
+    ctx.restore();
+  }
+
+  private renderSegment(ctx: CanvasRenderingContext2D, stroke: Stroke, points: Point[], mix: string) {
+    const {width:w,height:h} = ctx.canvas;
     const diameter = this.diameter*Math.sqrt(stroke.fraction);
     const path = new Path2D();
-    const first = stroke.points[0];
-    const dab = stroke.points.length === 1;
+    const first = points[0];
+    const dab = points.length === 1;
     if (dab) path.arc(first.x*w,first.y*h,diameter/2,0,Math.PI*2);
     else {
       path.moveTo(first.x*w,first.y*h);
-      for (let i=1;i<stroke.points.length;i++) {
-        const p = stroke.points[i];
-        const next = stroke.points[i+1];
+      for (let i=1;i<points.length;i++) {
+        const p = points[i];
+        const next = points[i+1];
         if (next) path.quadraticCurveTo(p.x*w,p.y*h,(p.x+next.x)*w/2,(p.y+next.y)*h/2);
         else path.lineTo(p.x*w,p.y*h);
       }

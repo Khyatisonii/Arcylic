@@ -3,6 +3,7 @@ import { AppComponent } from './app.component';
 import { GameEngine } from './features/game/services/game-engine.service';
 import { paints } from './core/models/paint.model';
 import { rgb } from './shared/utils/color';
+import { insideWell, wellPath } from './features/game/services/mixing-surface';
 
 describe('Painting and gameplay', () => {
   function setup() {
@@ -18,6 +19,47 @@ describe('Painting and gameplay', () => {
     const pixel = () => Array.from(canvas.getContext('2d')!.getImageData(canvas.width/2,canvas.height/2,1,1).data);
     return { game, board, canvas, pixel, root, fixture };
   }
+
+  it('matches hit testing to the well clip across aspect ratios', () => {
+    const {canvas} = setup();
+    const ctx = canvas.getContext('2d')!;
+    for (const [w,h] of [[280,420],[1600,400]]) {
+      const path = wellPath(w,h);
+      for (const point of [{x:.02,y:.02},{x:.04,y:.5},{x:.5,y:.01},{x:.93,y:.1},{x:.8,y:.85}]) {
+        expect(ctx.isPointInPath(path,point.x*w,point.y*h)).toBe(insideWell(point));
+      }
+    }
+  });
+
+  it('clips the brush at the curved edge and replays a split gesture as one deposit', () => {
+    const {canvas,board,pixel} = setup();
+    const alpha = (x:number,y:number) => canvas.getContext('2d')!
+      .getImageData(Math.floor(x*canvas.width),Math.floor(y*canvas.height),1,1).data[3];
+    board.begin('Red',{x:.01,y:.01});
+    board.extend({x:.5,y:.5});
+    board.finish();
+    expect(board.recipe()).toEqual({});
+    board.begin('Blue',{x:.07,y:.2});
+    board.extend({x:.2,y:.5});
+    board.extend({x:.5,y:-.1});
+    board.extend({x:.8,y:.5});
+    board.finish();
+    expect(board.recipe()).toEqual({Blue:1});
+    expect(alpha(.045,.2)).toBe(0);
+    expect(alpha(.07,.2)).toBeGreaterThan(0);
+    expect(pixel()[3]).toBe(0);
+    canvas.style.height = '500px';
+    board.resize(canvas);
+    expect(alpha(.2,.5)).toBe(255);
+    expect(alpha(.8,.5)).toBe(255);
+    expect(alpha(.045,.2)).toBe(0);
+    expect(pixel()[3]).toBe(0);
+    board.halve();
+    expect(board.recipe()).toEqual({Blue:.5});
+    board.undo();
+    expect(alpha(.2,.5)+alpha(.8,.5)).toBe(0);
+    expect(board.recipe()).toEqual({});
+  });
 
   it('selects eight paints without depositing pigment', () => {
     const {game,board,root} = setup();
