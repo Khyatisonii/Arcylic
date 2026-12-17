@@ -1,11 +1,14 @@
 import { AfterViewInit, Component, ElementRef, HostListener, inject, ViewChild } from '@angular/core';
 import { GameState } from '../../../core/services/game-state.service';
 import { paints } from '../../../core/models/paint.model';
+import { insideWell, wellRadius } from '../services/mixing-surface';
 
 @Component({
   selector: 'painting-canvas',
+  host: { '[style.--well-radius]': 'radius' },
   template: `
-    <canvas #canvas aria-label="Paint here with the selected colour"
+    <div class="well">
+    <canvas #canvas aria-label="Mix paint inside the white plate"
       (pointerdown)="start($event)" (pointermove)="move($event)"
       (pointerup)="stop($event)" (pointercancel)="stop($event)"
       (lostpointercapture)="stop($event)" (pointerleave)="leave()"></canvas>
@@ -26,17 +29,32 @@ import { paints } from '../../../core/models/paint.model';
       <path d="M11 0Q4 13 3 24Q7 20 11 23T19 20Q16 9 11 0" [attr.fill]="paints[game.selected()]"/>
       <path d="M10 6Q4 23 10 45" fill="none" stroke="#ffffff88" stroke-width="2"/>
       <path d="M7 68h8M7 71h8" stroke="#555"/>
-    </svg>`,
+    </svg>
+    </div>`,
   styles: [`
-    :host { display:block; position:relative; min-height:0;overflow:clip; }
+    :host {
+      display:block; min-height:0; min-width:0; overflow:clip;
+      margin:clamp(3px,.7vh,8px) 0;
+      padding:clamp(9px,1.5vw,21px);
+      border-radius:var(--well-radius);
+      background:linear-gradient(165deg,#fff 12%,#eeefef 42%,#fff 68%,#e6e6e4);
+      box-shadow:inset 0 0 0 1px #d9d9d7,inset 0 3px 4px #fff,
+        inset 0 -3px 5px #0001,0 3px 0 #cccac7,0 9px 12px -5px #3e342c40,0 15px 30px -10px #3e342c24;
+    }
+    .well {
+      width:100%;height:100%;position:relative;border-radius:var(--well-radius);
+      background:white;box-shadow:inset 0 5px 12px #52483629,inset 0 0 3px #52483638,
+        0 2px 2px white,0 -1px 1px #9994;
+    }
     canvas { display:block;width:100%;height:100%;border-radius:inherit;touch-action:none;cursor:none;
-      filter:drop-shadow(0 1px 2px #29233238); }
+      filter:drop-shadow(0 1px 2px #29233238);clip-path:inset(0 round var(--well-radius)); }
     svg { position:absolute;pointer-events:none;width:clamp(15px,2.5vh,22px);transform-origin:50% 0;
       transform:translateX(-50%) rotate(-24deg);filter:drop-shadow(5px 8px 4px #39211442);z-index:2; }
     svg {will-change:transform} svg[hidden] {display:none}
   `]
 })
 export class PaintingCanvas implements AfterViewInit {
+  readonly radius = wellRadius;
   @ViewChild('canvas') canvas!: ElementRef<HTMLCanvasElement>;
   game = inject(GameState);
   board = this.game.board;
@@ -61,21 +79,22 @@ export class PaintingCanvas implements AfterViewInit {
     this.lastX = event.clientX;
     this.lastY = event.clientY;
     const rect = this.canvas.nativeElement.getBoundingClientRect();
-    const clamp = (n:number) => Math.min(1,Math.max(0,n));
-    const x = clamp((event.clientX-rect.left)/rect.width);
-    const y = clamp((event.clientY-rect.top)/rect.height);
+    const x = (event.clientX-rect.left)/rect.width;
+    const y = (event.clientY-rect.top)/rect.height;
     this.x = x*100+'%';
     this.y = y*100+'%';
-    this.hidden = event.pointerType === 'touch';
+    this.hidden = event.pointerType === 'touch' || !insideWell({x,y});
     return {x,y};
   }
 
   start(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0 || this.pointer !== undefined || this.board.locked()) return;
     const canvas = this.canvas.nativeElement;
+    const point = this.point(event);
+    if (!insideWell(point)) return;
     canvas.setPointerCapture(event.pointerId);
     this.pointer = event.pointerId;
-    this.board.begin(this.game.selected(),this.point(event));
+    this.board.begin(this.game.selected(),point);
   }
 
   move(event: PointerEvent) {
