@@ -23,6 +23,9 @@ for (const mode of ['Easy','Hard']) {
     const markup=await page.locator('app-root').innerHTML();
     const accessible=await page.locator('body').ariaSnapshot();
     await page.getByRole('button',{name:/Done/}).click();
+    const result=page.getByRole('dialog',{name:'Round result'});
+    await expect(result).toHaveAccessibleDescription(new RegExp(mode+' mode .*% match'));
+    await expect(result.getByRole('heading')).toBeFocused();
     const comparison=page.locator('.comparison code');
     await expect(comparison).toHaveCount(2);
     const hex=await comparison.first().innerText();
@@ -34,7 +37,10 @@ for (const mode of ['Easy','Hard']) {
     await expect(label).toHaveText(mode+' mode');
     await page.locator('canvas').click();
     await page.getByRole('button',{name:/Done/}).click();
-    await button('Change mode').click();
+    await button('Change mode').focus();
+    await page.keyboard.press('Enter');
+    await expect(button(mode)).toBeFocused();
+    await expect(button(mode)).toHaveCSS('outline-style','solid');
     await button(mode==='Hard'?'Easy':'Hard').click();
     await page.reload();
     await expect(button('Hard')).toBeVisible();
@@ -61,3 +67,35 @@ for (const mode of ['Easy','Hard']) {
     }
   });
 }
+
+test('native leave warning protects unfinished paint only',async ({page})=>{
+  const prompts:string[]=[];
+  page.on('dialog',async dialog=>{
+    prompts.push(dialog.type());
+    await dialog.accept();
+  });
+  await page.goto('/');
+  const start=()=>page.getByRole('button',{name:'Hard',exact:true}).click();
+  const paint=()=>page.locator('canvas').click();
+  await start();
+  await page.reload();
+  expect(prompts).toEqual([]);
+  await start();
+  await paint();
+  await page.reload();
+  expect(prompts).toEqual(['beforeunload']);
+  await start();
+  await paint();
+  await page.getByRole('button',{name:'Trash'}).click();
+  await page.reload();
+  await start();
+  await paint();
+  await page.getByRole('button',{name:/Done/}).click();
+  await expect(page.getByRole('dialog',{name:'Round result'})).toBeVisible();
+  await page.reload();
+  await start();
+  expect(prompts).toEqual(['beforeunload']);
+  await paint();
+  await page.goto('about:blank');
+  expect(prompts).toEqual(['beforeunload','beforeunload']);
+});

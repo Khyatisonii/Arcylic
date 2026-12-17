@@ -15,6 +15,18 @@
 
 StorageService.write serializes the whole version 1 object on record, save and remove. No key or version change is needed. Missing or unrecognized difficulty stays unknown and has no label. A malformed core history falls back to empty in-memory history with a warning. Storage failures retain session progress in memory. Active paint is not persisted.
 
+## Leaving a round
+
+Only the PAINTING phase registers a native beforeunload handler. A completed deposit activates it. An uncommitted first stroke or cancelled preview alone does not. Undoing the last deposit, clearing, submitting or destroying the view removes the handler. Next round and Change mode stay within the app.
+
+The browser controls the prompt and requires prior interaction. Some browsers, especially on mobile, may skip the event when closing or killing a tab. Choosing to leave still discards unfinished paint. There is no session recovery or write to history before submission.
+
+## Keyboard and dialog focus
+
+Tab and Shift+Tab move between mode buttons. Enter or Space selects a mode. The result dialog opens with the score heading focused and exposes the mode and percentage as its description. Change mode restores focus to the previous choice without starting a new round. Hard omits the target code until submission.
+
+Browser focus and accessibility-tree assertions cover programmatic labels and descriptions. Manual screen-reader verification remains outstanding.
+
 ## Review
 
 [Start screen](screenshots/modes/start.png) · [Easy](screenshots/modes/Easy.png) · [Hard](screenshots/modes/Hard.png) · [320px Hard](screenshots/modes/mobile.png)

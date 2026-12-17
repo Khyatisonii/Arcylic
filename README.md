@@ -10,7 +10,8 @@ Play with a mouse, stylus or touchscreen. No account or backend is required.
 Choose **Easy** to see the target HEX or **Hard** to match the swatch and name by eye.
 Both use the same paints and scoring. Both reveal the target HEX after submission.
 **Next round** keeps your mode. **Change mode** returns to the chooser after scoring.
-Refreshing returns to the chooser and keeps submitted history in this browser.
+After a deposit, the browser may warn before you refresh or leave. Leaving discards
+unfinished paint. Refreshing returns to the chooser and keeps submitted history in this browser.
 Older results have no mode label. See [round and storage details](docs/DIFFICULTY.md).
 
 1. Check the target swatch, then choose red, yellow, blue, orange, green, purple, white or black.

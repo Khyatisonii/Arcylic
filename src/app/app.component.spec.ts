@@ -51,3 +51,51 @@ describe('Difficulty', () => {
     expect(history.best?.difficulty).toBe('easy');
   });
 });
+
+describe('Unsubmitted paint', () => {
+  it('guards completed deposits only and releases the listener on teardown', () => {
+    // Karma treats a beforeunload on its own window as a runner reload.
+    const events = new EventTarget();
+    const add = window.addEventListener.bind(window);
+    const remove = window.removeEventListener.bind(window);
+    spyOn(window,'addEventListener').and.callFake((type:string, listener:EventListenerOrEventListenerObject, options?:boolean | AddEventListenerOptions) => {
+      if (type === 'beforeunload') events.addEventListener(type,listener,options);
+      else add(type,listener,options);
+    });
+    spyOn(window,'removeEventListener').and.callFake((type:string, listener:EventListenerOrEventListenerObject, options?:boolean | AddEventListenerOptions) => {
+      if (type === 'beforeunload') events.removeEventListener(type,listener,options);
+      else remove(type,listener,options);
+    });
+    const fixture=TestBed.createComponent(AppComponent);
+    const {game,board}=fixture.componentInstance;
+    const guarded=()=>{
+      fixture.detectChanges();
+      return !events.dispatchEvent(new Event('beforeunload',{cancelable:true}));
+    };
+    expect(guarded()).toBeFalse();
+    game.start('hard');
+    expect(guarded()).toBeFalse();
+    const begin=()=>board.begin('Blue',{x:.5,y:.5});
+    begin();
+    expect(guarded()).toBeFalse();
+    board.cancel();
+    expect(guarded()).toBeFalse();
+    begin();
+    board.finish();
+    expect(guarded()).toBeTrue();
+    board.halve();
+    expect(guarded()).toBeTrue();
+    board.undo();
+    expect(guarded()).toBeFalse();
+    begin();
+    board.finish();
+    expect(guarded()).toBeTrue();
+    board.clear();
+    expect(guarded()).toBeFalse();
+    begin();
+    board.finish();
+    expect(guarded()).toBeTrue();
+    fixture.destroy();
+    expect(events.dispatchEvent(new Event('beforeunload',{cancelable:true}))).toBeTrue();
+  });
+});

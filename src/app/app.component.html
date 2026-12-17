@@ -44,11 +44,11 @@
     <mode-picker (choose)="game.start($event)"/>
   }
 </main>
-<dialog #result aria-label="Round result" (cancel)="$event.preventDefault()">
+<dialog #result aria-label="Round result" aria-describedby="result-mode result-score" (cancel)="$event.preventDefault()">
   @if (game.result(); as score) {
-    <p class="mode">{{game.current()?.difficulty === 'easy' ? 'Easy' : 'Hard'}} mode</p>
+    <p class="mode" id="result-mode">{{game.current()?.difficulty === 'easy' ? 'Easy' : 'Hard'}} mode</p>
     <small>{{ score.percentage === 100 ? 'PERFECT MATCH!' : score.percentage >= 80 ? 'GREAT MIX!' : 'ROUND COMPLETE' }}</small>
-    <h2 class="match">{{ score.percentage | number:'1.0-2' }}% match</h2>
+    <h2 class="match" id="result-score" tabindex="-1" autofocus>{{ score.percentage | number:'1.0-2' }}% match</h2>
     @if (game.personalBest()) { <span class="record">★ New personal best</span> }
     <div class="comparison">
       <div>Target<div class="chip" [style.background]="game.current()!.hex"></div><code>{{game.current()!.hex}}</code></div>
@@ -58,7 +58,7 @@
       {{game.saved() ? '✓ Saved to Swatch Book' : 'Save to Swatch Book'}}
     </button>
     <button class="gold" (click)="game.next(); result.close()">Next round →</button>
-    <button class="change" (click)="game.next(true); result.close()">Change mode</button>
+    <button class="change" (click)="changeMode(result)">Change mode</button>
     @if (game.history.warning()) { <p role="status">{{game.history.warning()}}</p> }
   }
 </dialog>

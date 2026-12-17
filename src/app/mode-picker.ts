@@ -1,4 +1,4 @@
-import { Component, output } from '@angular/core';
+import { Component, ElementRef, output, viewChild } from '@angular/core';
 import { Difficulty } from './core/models/game.model';
 
 @Component({
@@ -9,11 +9,11 @@ import { Difficulty } from './core/models/game.model';
       <h2 id="choice">Choose your challenge</h2>
       <p>Mix eight paints to match the target color.</p>
       <div class="options">
-        <button aria-describedby="easy-info" (click)="choose.emit('easy')">
+        <button #easy aria-describedby="easy-info" (click)="choose.emit('easy')">
           <strong>Easy</strong><span aria-hidden="true">→</span>
         </button>
         <p id="easy-info">See the swatch, name and HEX code.</p>
-        <button aria-describedby="hard-info" (click)="choose.emit('hard')">
+        <button #hard aria-describedby="hard-info" (click)="choose.emit('hard')">
           <strong>Hard</strong><span aria-hidden="true">→</span>
         </button>
         <p id="hard-info">Match by eye using the swatch and name.</p>
@@ -45,5 +45,12 @@ import { Difficulty } from './core/models/game.model';
   `
 })
 export class ModePicker {
+  private readonly easy = viewChild.required<ElementRef<HTMLButtonElement>>('easy');
+  private readonly hard = viewChild.required<ElementRef<HTMLButtonElement>>('hard');
+
+  focusMode(mode: Difficulty) {
+    this[mode]().nativeElement.focus();
+  }
+
   readonly choose = output<Difficulty>();
 }
