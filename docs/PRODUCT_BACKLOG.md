@@ -12,6 +12,7 @@ Phase 1 records the work for approval. No product changes are included. The base
 | [A4](#a4) | Count one unit per completed paint deposit | P0 | None | [#5](https://github.com/Khyatisonii/Arcylic/issues/5) |
 | [A5](#a5) | Introduce Easy and Hard game modes | P1 | None | [#6](https://github.com/Khyatisonii/Arcylic/issues/6) |
 | [A6](#a6) | Rename ColorLab to Acrylic | P2 | None | [#7](https://github.com/Khyatisonii/Arcylic/issues/7) |
+| [A7](#a7) | Replace contour-heavy strokes with raised, glossy acrylic paint | P1 | A4 delivered, part of A3 | [#10](https://github.com/Khyatisonii/Arcylic/issues/10) |
 
 P0 is the first correctness fix. P1 covers core interaction and difficulty. P2 covers validation of previously delivered work and branding. These are proposed priorities. Start with A4, then A2 and A3. A1, A5 and A6 can be reviewed independently.
 
@@ -267,3 +268,44 @@ Can proceed independently. Coordinate with A5 on legacy history. Do not silently
 **Testing requirements**
 
 Check title and header in desktop and mobile browsers, inspect accessible labels, build and serve the production output, and reload offline with previously saved history.
+
+## A7
+
+### Replace contour-heavy strokes with raised, glossy acrylic paint
+
+**Priority** P1 · **Type** enhancement
+
+**Problem**
+
+Overlapping strokes look like flat ribbons with fine parallel tracks. Reproduce by drawing a purple figure-eight and repeating it in blue about 32 CSS pixels lower.
+
+**Current behaviour**
+
+The renderer draws six offset edge strands and six translated highlight or shadow paths for every drag. Taps use a separate rim and arc. Neither derives lighting from the thickness of the combined paint.
+
+**Expected behaviour**
+
+Rounded, irregular deposits share consistent lighting. Contact regions transition smoothly between pure pigment and the engine-provided mix. Texture remains subtle at macro scale.
+
+**Proposed solution**
+
+Review the [technical proposal](ACRYLIC_RENDERING_PROPOSAL.md) before implementation. Evaluate a cached Canvas 2D height map with soft contact shadows and slope-based highlights. Keep the pigment model independent of shading.
+
+**Acceptance criteria**
+
+- [ ] Dabs, looping drags and crossings look dimensional without dominant contour lines, beads or seams.
+- [ ] Smooth gradients stay local to overlaps. Lighting and stable texture never change the underlying recipe, quantity, HEX or score.
+- [ ] Preserve one unit per completed gesture, cancellation, Undo, Trash, Toss Half, Done and resize replay.
+- [ ] Supply before-and-after captures and mobile timing measurements. Retain offline support and justify any dependency.
+
+**Relevant files**
+
+`src/app/features/game/services/painting-engine.service.ts`, `src/app/features/game/components/painting-canvas.ts`, `src/app/gameplay.spec.ts`, `e2e/game.spec.ts`.
+
+**Dependencies**
+
+Scoped part of #4 covering static shading. Keep motion and settling in #4 and plate geometry in #3. Preserve #5, merged in PR #9. Implementation awaits proposal approval.
+
+**Testing requirements**
+
+Compare deterministic scenes on desktop and mobile. Test unlit colours separately from highlights, interrupted gestures, replay, scoring parity and 50-deposit performance. Run Angular tests, production build and Playwright.
