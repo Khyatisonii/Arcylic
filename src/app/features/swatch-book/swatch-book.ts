@@ -1,10 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { TitleCasePipe, DatePipe, DecimalPipe } from '@angular/common';
 import { StorageService } from '../../core/services/storage.service';
 
 @Component({
   selector:'swatch-book',
-  imports:[DatePipe,DecimalPipe],
+  imports:[TitleCasePipe,DatePipe,DecimalPipe],
   template:`
     <div class="filters">
       <input type="search" aria-label="Search swatches" placeholder="Name or HEX" #search
@@ -22,7 +22,7 @@ import { StorageService } from '../../core/services/storage.service';
           <span><i [style.background]="entry.mix"></i>Your mix <code>{{entry.mix}}</code></span>
         </div>
         <footer>
-          <div>{{entry.date | date:'mediumDate'}} · {{entry.date | date:'shortTime'}}<br>
+          <div>@if(entry.difficulty){ {{entry.difficulty | titlecase}} · }{{entry.date | date:'mediumDate'}} · {{entry.date | date:'shortTime'}}<br>
             Target best {{store.data().byTarget[entry.hex] | number:'1.0-2'}}%</div>
           @if (confirming() === entry.id) {
             <button (click)="confirming.set(null)">Cancel</button>

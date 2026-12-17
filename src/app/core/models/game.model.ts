@@ -5,3 +5,5 @@ export interface Target {
   readonly hex: string;
   readonly name: string;
 }
+
+export type Difficulty = 'easy' | 'hard';

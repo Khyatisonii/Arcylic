@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Paint } from '../models/paint.model';
+import { Difficulty, Target } from '../models/game.model';
 import { Score } from '../models/score.model';
 import { Round, StorageService } from './storage.service';
 import { GameEngine } from '../../features/game/services/game-engine.service';
@@ -11,30 +12,41 @@ export class GameState {
   private generator = inject(TargetGenerator);
   private engine = inject(GameEngine);
   readonly board = inject(PaintingEngineService);
-  readonly target = signal(this.generator.generate());
+  private readonly round = signal<{difficulty: Difficulty; target: Target} | null>(null);
+  readonly target = computed(() => this.round()?.target ?? null);
+  readonly difficulty = computed(() => this.round()?.difficulty ?? null);
+
+  start(difficulty: Difficulty) {
+    if (!this.round()) this.round.set({difficulty, target: this.generator.generate()});
+  }
   readonly selected = signal<Paint>('Yellow');
   readonly result = signal<Score|null>(null);
   readonly history = inject(StorageService);
-  readonly best = computed(() => this.history.data().byTarget[this.target().hex] ?? null);
+  readonly best = computed(() => {
+    const target = this.target();
+    return target ? this.history.data().byTarget[target.hex] ?? null : null;
+  });
   readonly current = signal<Round|null>(null);
   readonly personalBest = signal(false);
   readonly saved = computed(() => this.history.data().saved.some(r => r.id === this.current()?.id));
-  readonly phase = computed(() => this.result() ? 'COMPLETED' : this.board.locked() ?
+  readonly phase = computed(() => !this.round() ? 'SELECTING' : this.result() ? 'COMPLETED' : this.board.locked() ?
     'SUBMITTED' : this.board.mixture() ? 'PAINTING' : 'READY');
 
   submit() {
-    if (this.phase() !== 'PAINTING' || this.board.drawing()) return;
+    const active = this.round();
+    if (!active || this.phase() !== 'PAINTING' || this.board.drawing()) return;
     this.board.locked.set(true);
-    const score = this.engine.score(this.board.recipe(),this.target());
-    const {round,personalBest} = this.history.record(this.target(),score);
+    const score = this.engine.score(this.board.recipe(),active.target);
+    const {round,personalBest} = this.history.record(active.target,score,active.difficulty);
     this.current.set(round);
     this.personalBest.set(personalBest);
     this.result.set(score);
   }
 
-  next() {
-    if (!this.result()) return;
-    this.target.set(this.generator.generate());
+  next(changeMode = false) {
+    const difficulty = this.difficulty();
+    if (!this.result() || !difficulty) return;
+    this.round.set(changeMode ? null : {difficulty, target: this.generator.generate()});
     this.result.set(null);
     this.current.set(null);
     this.personalBest.set(false);

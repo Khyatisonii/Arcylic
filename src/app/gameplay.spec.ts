@@ -8,6 +8,7 @@ import { insideWell, wellPath } from './features/game/services/mixing-surface';
 describe('Painting and gameplay', () => {
   function setup() {
     const fixture = TestBed.createComponent(AppComponent);
+    fixture.componentInstance.game.start('easy');
     fixture.detectChanges();
     const game = fixture.componentInstance.game;
     const board = game.board;
@@ -205,7 +206,7 @@ describe('Painting and gameplay', () => {
     board.finish();
     const original=image();
     const recipe={Yellow:1,Blue:1};
-    const expected=engine.score(recipe,game.target());
+    const expected=engine.score(recipe,game.target()!);
     board.begin('Black',{x:.48,y:.53});
     board.finish();
     expect(image()===original).toBeFalse();
@@ -221,7 +222,7 @@ describe('Painting and gameplay', () => {
       board.resize(canvas);
       expect(board.recipe()).toEqual(recipe);
       expect(board.mixture()).toBe(expected.mixture);
-      expect(engine.score(board.recipe(),game.target())).toEqual(expected);
+      expect(engine.score(board.recipe(),game.target()!)).toEqual(expected);
     }
     expect(image()===original).toBeTrue();
     board.halve();
@@ -252,7 +253,7 @@ describe('Painting and gameplay', () => {
 
   it('scores a completed drag as one unit and resets for the next round', () => {
     const {game,board} = setup();
-    const target = game.target();
+    const target = game.target()!;
     game.submit();
     expect(game.result()).toBeNull();
     board.begin('Green',{x:.2,y:.5});
@@ -268,7 +269,7 @@ describe('Painting and gameplay', () => {
     board.halve();
     expect(board.recipe()).toEqual(recipe);
     game.next();
-    expect(game.target().hex).not.toBe(target.hex);
+    expect(game.target()!.hex).not.toBe(target.hex);
     expect(board.recipe()).toEqual({});
     expect(game.phase()).toBe('READY');
   });
