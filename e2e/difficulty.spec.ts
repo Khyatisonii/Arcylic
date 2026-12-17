@@ -1,0 +1,63 @@
+import { expect, test } from '@playwright/test';
+
+for (const mode of ['Easy','Hard']) {
+  test(mode+' keyboard choice, full round, mode change and recovery', async ({page}) => {
+    await page.goto('/');
+    const button=(name:string)=>page.getByRole('button',{name,exact:true});
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect(button('Easy')).toHaveAccessibleDescription(/HEX code/);
+    await expect(button('Hard')).toHaveAccessibleDescription(/swatch and name/);
+    await button('Easy').focus();
+    await page.keyboard.press('Tab');
+    await expect(button('Hard')).toBeFocused();
+    await expect(button('Hard')).toHaveCSS('outline-style','solid');
+    if (mode==='Easy') await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    const label=page.locator('.target .mode');
+    await expect(label).toHaveText(mode+' mode');
+    await expect(page.locator('.target h2')).not.toBeEmpty();
+    await expect(page.locator('.target > .chip')).toBeVisible();
+    await expect(page.locator('.target code')).toHaveCount(mode==='Easy'?1:0);
+    await button('Red').click();
+    await page.locator('canvas').click();
+    const markup=await page.locator('app-root').innerHTML();
+    const accessible=await page.locator('body').ariaSnapshot();
+    await page.getByRole('button',{name:/Done/}).click();
+    const comparison=page.locator('.comparison code');
+    await expect(comparison).toHaveCount(2);
+    const hex=await comparison.first().innerText();
+    expect(hex).toMatch(/^#[0-9A-F]{6}$/);
+    expect(markup.toUpperCase().includes(hex)).toBe(mode==='Easy');
+    expect(accessible.includes(hex)).toBe(mode==='Easy');
+    await button('Save to Swatch Book').click();
+    await page.getByText('Next round',{exact:false}).click();
+    await expect(label).toHaveText(mode+' mode');
+    await page.locator('canvas').click();
+    await page.getByRole('button',{name:/Done/}).click();
+    await button('Change mode').click();
+    await button(mode==='Hard'?'Easy':'Hard').click();
+    await page.reload();
+    await expect(button('Hard')).toBeVisible();
+    await button('Swatch Book').click();
+    await expect(page.locator('article')).toContainText(mode);
+    const history=await page.evaluate(()=>JSON.parse(localStorage.getItem('colorlab.v1')!));
+    expect(history.count).toBe(2);
+    expect(history.recent.map((r:{difficulty:string})=>r.difficulty)).toEqual([mode.toLowerCase(),mode.toLowerCase()]);
+    expect(history.best.difficulty).toBe(mode.toLowerCase());
+  });
+
+  test(mode+' fits narrow portrait and landscape',async ({page})=>{
+    await page.setViewportSize({width:320,height:568});
+    await page.goto('/');
+    const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await fits();
+    await page.getByRole('button',{name:mode,exact:true}).click();
+    await page.locator('canvas').click();
+    for(const size of [{width:320,height:568},{width:568,height:320}]) {
+      await page.setViewportSize(size);
+      await expect(page.locator('.target .mode')).toBeInViewport();
+      await expect(page.locator('fieldset button').last()).toBeInViewport();
+      await fits();
+    }
+  });
+}

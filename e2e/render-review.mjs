@@ -17,6 +17,7 @@ try {
     }));
     const start=Date.now();
     await page.goto('http://localhost/');
+    await page.getByRole('button',{name:'Easy',exact:true}).click();
     const canvas=page.locator('canvas');
     await canvas.waitFor({timeout:5000});
     const initial=Date.now()-start;

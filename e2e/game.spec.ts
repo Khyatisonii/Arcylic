@@ -12,6 +12,7 @@ test.beforeEach(async ({page}) => {
   page.on('pageerror',e => log.push(e.message));
   page.on('console',m => { if(m.type()==='error') log.push(m.text()); });
   await page.goto('/');
+  await page.getByRole('button',{name:'Easy',exact:true}).click();
   await expect(page.locator('canvas')).toBeVisible();
 });
 test.afterEach(({page}) => {expect(errors.get(page)).toEqual([]);});
@@ -75,6 +76,7 @@ test('persistent swatches search both colours and sort by date and score',async 
   await save(page);
   await save(page,'Blue');
   await page.reload();
+  await page.getByRole('button',{name:'Easy',exact:true}).click();
   await book(page);
   const rows = page.locator('article');
   await expect(rows).toHaveCount(2);
@@ -99,6 +101,7 @@ test('statistics survive reload without saving',async ({page}) => {
   await submit(page);
   const score = (await page.locator('.match').innerText()).split(' ')[0];
   await page.reload();
+  await page.getByRole('button',{name:'Easy',exact:true}).click();
   await button(page,'Statistics').click();
   await expect(page.locator('dd')).toHaveText(['1',score,score,'0']);
   await expect(page.locator('.scores b')).toHaveText(score);
@@ -110,6 +113,7 @@ test('deleting a saved swatch keeps history',async ({page}) => {
   await button(page,'Remove').click();
   await button(page,'Delete').click();
   await page.reload();
+  await page.getByRole('button',{name:'Easy',exact:true}).click();
   await book(page);
   await expect(page.locator('article')).toHaveCount(0);
   await button(page,'Back to painting').click();
@@ -130,17 +134,24 @@ test('offline reload supports new targets and saved rounds', async ({page,contex
   }), {timeout: 20000}).toBe(true);
   await context.setOffline(true);
   await page.reload();
+  await page.getByRole('button',{name:'Easy',exact:true}).click();
   const hex = await page.locator('.target code').first().innerText();
   await save(page);
   await expect(page.locator('.target code').first()).not.toHaveText(hex);
   await book(page);
   await expect(page.locator('article')).toHaveCount(1);
+  await page.reload();
+  await button(page,'Hard').click();
+  await expect(page.locator('.target code')).toHaveCount(0);
+  await submit(page);
+  await expect(page.locator('.comparison code')).toHaveCount(2);
 });
 
 test('refresh recovers from damaged storage',async ({page}) => {
   for (const raw of ['{','{"version":1,"saved":[null]}']) {
     await page.evaluate(value=>localStorage.setItem('colorlab.v1',value),raw);
     await page.reload();
+    await page.getByRole('button',{name:'Easy',exact:true}).click();
     await expect(done(page)).toBeDisabled();
     await save(page);
   }

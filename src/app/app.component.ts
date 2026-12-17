@@ -1,3 +1,4 @@
+import { ModePicker } from './mode-picker';
 import { Component, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { GameState } from './core/services/game-state.service';
@@ -9,7 +10,7 @@ import { Statistics } from './features/statistics/statistics';
 
 @Component({
   selector: 'app-root',
-  imports: [DecimalPipe, PaintingCanvas, PaintPalette, SwatchBook, Statistics],
+  imports: [ModePicker, DecimalPipe, PaintingCanvas, PaintPalette, SwatchBook, Statistics],
   providers: [GameState, PaintingEngineService],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
@@ -17,7 +18,6 @@ import { Statistics } from './features/statistics/statistics';
 export class AppComponent {
   readonly game = inject(GameState);
   readonly board = this.game.board;
-  get sample() { return this.game.target(); }
 
   finish(dialog: HTMLDialogElement) {
     if (this.game.result()) return;

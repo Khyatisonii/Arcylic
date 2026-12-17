@@ -1,8 +1,9 @@
 import { Injectable, signal } from '@angular/core';
-import { Target } from '../models/game.model';
+import { Difficulty, Target } from '../models/game.model';
 import { Score } from '../models/score.model';
 
 export interface Round {
+  readonly difficulty?: Difficulty; // Absent on earlier version 1 records.
   id: number;
   date: number;
   name: string;
@@ -49,7 +50,13 @@ export class StorageService {
       const raw = localStorage.getItem(key);
       if (raw !== null) {
         const parsed = JSON.parse(raw);
-        if (valid(parsed)) return parsed;
+        if (valid(parsed)) {
+          for (const record of [parsed.best, ...parsed.recent, ...parsed.saved]) {
+            if (record && record.difficulty !== 'easy' && record.difficulty !== 'hard')
+              delete record.difficulty;
+          }
+          return parsed;
+        }
         this.warning.set('Unreadable history. Starting fresh.');
       }
     } catch (error) {
@@ -68,10 +75,10 @@ export class StorageService {
     }
   }
 
-  record(target: Target, score: Score) {
+  record(target: Target, score: Score, difficulty: Difficulty) {
     const data = this.data();
     const {hex,name} = target;
-    const round: Round = {id:data.count+1,date:Date.now(),hex,name,mix:score.mixture!,percentage:score.percentage};
+    const round: Round = {difficulty,id:data.count+1,date:Date.now(),hex,name,mix:score.mixture!,percentage:score.percentage};
     const personalBest = !data.best || round.percentage > data.best.percentage;
     this.write({...data,count:round.id,sum:data.sum+round.percentage,
       best:personalBest ? round : data.best,
