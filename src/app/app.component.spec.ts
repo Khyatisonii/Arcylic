@@ -52,50 +52,66 @@ describe('Difficulty', () => {
   });
 });
 
-describe('Unsubmitted paint', () => {
-  it('guards completed deposits only and releases the listener on teardown', () => {
+describe('Unsubmitted round', () => {
+  it('guards even an empty round and releases the listener on teardown', () => {
     // Karma treats a beforeunload on its own window as a runner reload.
     const events = new EventTarget();
+    const listeners = new Set<EventListenerOrEventListenerObject>();
     const add = window.addEventListener.bind(window);
     const remove = window.removeEventListener.bind(window);
     spyOn(window,'addEventListener').and.callFake((type:string, listener:EventListenerOrEventListenerObject, options?:boolean | AddEventListenerOptions) => {
-      if (type === 'beforeunload') events.addEventListener(type,listener,options);
+      if (type === 'beforeunload') { listeners.add(listener); events.addEventListener(type,listener,options); }
       else add(type,listener,options);
     });
     spyOn(window,'removeEventListener').and.callFake((type:string, listener:EventListenerOrEventListenerObject, options?:boolean | AddEventListenerOptions) => {
-      if (type === 'beforeunload') events.removeEventListener(type,listener,options);
+      if (type === 'beforeunload') { listeners.delete(listener); events.removeEventListener(type,listener,options); }
       else remove(type,listener,options);
     });
     const fixture=TestBed.createComponent(AppComponent);
     const {game,board}=fixture.componentInstance;
     const guarded=()=>{
       fixture.detectChanges();
-      return !events.dispatchEvent(new Event('beforeunload',{cancelable:true}));
+      const warned = !events.dispatchEvent(new Event('beforeunload',{cancelable:true}));
+      expect(listeners.size).toBe(warned ? 1 : 0);
+      return warned;
     };
     expect(guarded()).toBeFalse();
     game.start('hard');
-    expect(guarded()).toBeFalse();
+    expect(guarded()).toBeTrue();
     const begin=()=>board.begin('Blue',{x:.5,y:.5});
     begin();
-    expect(guarded()).toBeFalse();
+    expect(guarded()).toBeTrue();
     board.cancel();
-    expect(guarded()).toBeFalse();
+    expect(guarded()).toBeTrue();
     begin();
     board.finish();
     expect(guarded()).toBeTrue();
     board.halve();
     expect(guarded()).toBeTrue();
     board.undo();
-    expect(guarded()).toBeFalse();
+    expect(guarded()).toBeTrue();
     begin();
     board.finish();
     expect(guarded()).toBeTrue();
     board.clear();
-    expect(guarded()).toBeFalse();
+    expect(guarded()).toBeTrue();
     begin();
     board.finish();
     expect(guarded()).toBeTrue();
+    game.submit();
+    expect(guarded()).toBeFalse();
+    game.next();
+    expect(guarded()).toBeTrue();
+    begin();
+    board.finish();
+    game.submit();
+    expect(guarded()).toBeFalse();
+    game.next(true);
+    expect(guarded()).toBeFalse();
+    game.start('easy');
+    expect(guarded()).toBeTrue();
     fixture.destroy();
+    expect(listeners.size).toBe(0);
     expect(events.dispatchEvent(new Event('beforeunload',{cancelable:true}))).toBeTrue();
   });
 });
