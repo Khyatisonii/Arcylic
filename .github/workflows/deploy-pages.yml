@@ -1,0 +1,63 @@
+name: Deploy Acrylic to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install Chrome and system dependencies
+        run: npx playwright install --with-deps chrome
+      - name: Angular unit tests
+        run: npm test -- --watch=false --browsers=ChromeHeadless --progress=false
+
+      # e2e/serve.mjs serves the browser directory at the origin root.
+      - name: Build for browser tests
+        run: npm run build -- --configuration production --base-href /
+      - name: Playwright tests
+        run: npm run e2e
+
+      - name: Build and verify the Pages artifact
+        run: |
+          npm run build -- --configuration production --base-href /Arcylic/
+          cd dist/colorlab/browser
+          grep -Fq '<base href="/Arcylic/">' index.html
+          test -s ngsw-worker.js
+          node -e "require('node:assert/strict').equal(require('./ngsw.json').index, '/Arcylic/index.html')"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/colorlab/browser/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5
