@@ -110,3 +110,18 @@ test('native leave warning follows the round even without paint',async ({page})=
   await page.goto('about:blank');
   expect(prompts).toEqual(['beforeunload']);
 });
+
+for (const width of [320,1280]) {
+  test('Acrylic title and accessible heading at '+width+'px',async ({page})=>{
+    await page.setViewportSize({width,height:width===320?568:800});
+    await page.goto('/');
+    const heading=page.getByRole('heading',{level:1,name:'Acrylic',exact:true});
+    await expect(page).toHaveTitle('Acrylic');
+    await expect(heading).toBeVisible();
+    await page.getByRole('button',{name:'Easy',exact:true}).click();
+    await expect(heading).toBeVisible();
+    await page.getByRole('button',{name:'Menu',exact:true}).click();
+    await expect(page.getByRole('dialog',{name:'Menu'})).toBeVisible();
+    expect(await page.locator('body').ariaSnapshot()).not.toMatch(/colorlab/i);
+  });
+}
