@@ -1,0 +1,15 @@
+dialog {width:min(94%,460px);text-align:left;overflow:auto}
+h2 {font-size:clamp(21px,4vw,27px);letter-spacing:-.04em}
+p {color:#635b54;line-height:1.45;font-size:15px;margin:8px 0}
+label {display:block;font-weight:700;margin:14px 0 6px}
+input:not([hidden]),textarea {width:100%;font:inherit;padding:11px;border-radius:12px;border:1px solid #a69f97;color:inherit}
+textarea {display:block;height:clamp(96px,19dvh,165px);resize:vertical}
+:focus-visible {outline:3px solid #306ada;outline-offset:2px}
+.error {font-size:14px;color:#992c20}
+.error:not(:empty) {margin-top:6px}
+footer {display:flex;gap:9px;margin:20px 0 6px}
+button {padding:10px 8px;min-height:46px;background:white;border:1px solid #ddd7d0;border-radius:15px;
+  box-shadow:0 3px #ddd7d0;font-weight:800;font-size:clamp(14px,3vw,17px);flex:1}
+.send {background:linear-gradient(#ffda83,#f8bc44);border-color:#fac659;box-shadow:0 3px #ba7819;flex:2}
+button:disabled {opacity:.55;cursor:default}
+[role=status]:not(:empty) {margin:18px 0;padding:12px;background:#fff4cf;border-radius:12px;font-weight:600}

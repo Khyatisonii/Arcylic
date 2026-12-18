@@ -1,3 +1,4 @@
+import { FeedbackDialog } from './features/feedback/feedback';
 import { ModePicker } from './mode-picker';
 import { ChangeDetectorRef, Component, inject, viewChild } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
@@ -10,7 +11,7 @@ import { Statistics } from './features/statistics/statistics';
 
 @Component({
   selector: 'app-root',
-  imports: [ModePicker, DecimalPipe, PaintingCanvas, PaintPalette, SwatchBook, Statistics],
+  imports: [FeedbackDialog, ModePicker, DecimalPipe, PaintingCanvas, PaintPalette, SwatchBook, Statistics],
   providers: [GameState, PaintingEngineService],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'

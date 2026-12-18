@@ -1,12 +1,16 @@
 <main [class.choosing]="!game.target()">
   <header>
     <h1><span class="mark" aria-hidden="true"></span>Acrylic</h1>
+    <button class="pill feedback" #feedbackButton (click)="feedback.open(feedbackButton)" aria-haspopup="dialog">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 1-2ZM8 9h9M8 13h5"/></svg>
+      Feedback
+    </button>
     <button class="pill stats" aria-label="Statistics" title="Statistics" (click)="stats.showModal()">
       <svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V4M19 20V9" stroke-width="4"/></svg>
     </button>
-    <button class="pill" (click)="book.showModal()">
+    <button class="pill book" aria-label="Swatch Book" (click)="book.showModal()">
       <svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>
-      Swatch Book
+      <span>Swatch Book</span>
     </button>
     <button class="pill" aria-label="Menu" (click)="help.showModal()">
       <svg viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21"/></svg>
@@ -44,9 +48,12 @@
     <mode-picker (choose)="game.start($event)"/>
   }
 </main>
+<feedback-dialog #feedback/>
 <dialog #result aria-label="Round result" aria-describedby="result-mode result-score" (cancel)="$event.preventDefault()">
   @if (game.result(); as score) {
-    <p class="mode" id="result-mode">{{game.current()?.difficulty === 'easy' ? 'Easy' : 'Hard'}} mode</p>
+    <div class="result-tools"><p class="mode" id="result-mode">{{game.current()?.difficulty === 'easy' ? 'Easy' : 'Hard'}} mode</p>
+      <button class="pill" #resultFeedback (click)="feedback.open(resultFeedback)" aria-haspopup="dialog">Feedback</button>
+    </div>
     <small>{{ score.percentage === 100 ? 'PERFECT MATCH!' : score.percentage >= 80 ? 'GREAT MIX!' : 'ROUND COMPLETE' }}</small>
     <h2 class="match" id="result-score" tabindex="-1" autofocus>{{ score.percentage | number:'1.0-2' }}% match</h2>
     @if (game.personalBest()) { <span class="record">★ New personal best</span> }

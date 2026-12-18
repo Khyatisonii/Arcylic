@@ -1,0 +1,43 @@
+<dialog #modal aria-labelledby="feedback-heading" aria-describedby="feedback-info"
+  (cancel)="state() === 'sending' ? $event.preventDefault() : true" (close)="closed()">
+  <h2 id="feedback-heading">We'd love your feedback!</h2>
+  <p id="feedback-info">You're helping us make Acrylic better. Tell us about your experience.</p>
+  <div role="status" aria-live="polite">
+    @if (state() === 'sent') { Thank you! Your feedback has been sent successfully. }
+    @if (state() === 'sending') { <progress aria-label="Sending feedback"></progress> }
+  </div>
+  @if (state() === 'sent') {
+    <button class="send" (click)="modal.close()">Close</button>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="submit(trap)">
+      <input #trap type="checkbox" name="botcheck" hidden tabindex="-1" autocomplete="off">
+      <label for="feedback-name">Name</label>
+      <input autofocus id="feedback-name" formControlName="name" required maxlength="80"
+        placeholder="What should we call you?" aria-describedby="name-error">
+      <div id="name-error" class="error" aria-live="polite">
+        @if (form.controls.name.invalid && (form.controls.name.dirty || form.controls.name.touched)) {
+          Enter a name of up to 80 characters.
+        }
+      </div>
+      <label for="feedback-text">Feedback</label>
+      <textarea id="feedback-text" formControlName="message" required maxlength="2000"
+        placeholder="What did you like? What could be better? Did something break?" aria-describedby="text-error"></textarea>
+      <div id="text-error" class="error" aria-live="polite">
+        @if (form.controls.message.invalid && (form.controls.message.dirty || form.controls.message.touched)) {
+          Enter feedback of up to 2,000 characters.
+        }
+      </div>
+      <div class="error" role="alert">
+        @if (state() === 'timeout') { We couldn't confirm delivery in time. You can retry. }
+        @else if (state() === 'network') { Check your connection and try again. }
+        @else if (state() === 'http' || state() === 'rejected') { We couldn't send your feedback right now. Please try again. }
+      </div>
+      <footer>
+        <button type="button" [disabled]="form.disabled" (click)="modal.close()">Cancel</button>
+        <button class="send" type="submit" [disabled]="!form.valid">
+          {{state() === 'sending' ? 'Sending...' : 'Send feedback'}}
+        </button>
+      </footer>
+    </form>
+  }
+</dialog>
