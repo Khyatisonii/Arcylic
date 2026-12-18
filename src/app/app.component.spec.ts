@@ -2,11 +2,12 @@ import { TargetGenerator } from './features/game/services/target-generator.servi
 import { TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
 
-describe('ColorLab', () => {
+describe('Acrylic', () => {
   it('renders the generated colour', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.componentInstance.game.start('easy');
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('Acrylic');
     expect(fixture.nativeElement.textContent).toContain(fixture.componentInstance.game.target()!.hex);
   });
 });

@@ -1,6 +1,6 @@
-# ColorLab · Arcylic
+# Acrylic
 
-How close can you get to a target colour with just eight paints? ColorLab
+How close can you get to a target colour with just eight paints? Acrylic
 is a browser game built with Angular 19, TypeScript, SCSS and HTML Canvas.
 Every target comes from a recipe you can recreate with the palette.
 Play with a mouse, stylus or touchscreen. No account or backend is required.
@@ -67,6 +67,14 @@ production files. Build first and rebuild after changing application code.
    directory and use the build command above. No server-side runtime is needed.
 4. Open the deployed URL, finish a round, save it, reload and check Swatch Book.
    Revalidate index.html on updates. Hashed bundles can be cached long term.
+
+### Compatibility with earlier releases
+
+Keep the same origin and base path when upgrading. Acrylic retains the internal
+`colorlab` package, Angular project and service-worker asset group names so
+build targets, deployment scripts and cached updates continue to work.
+The production directory and browser history key also keep their original names.
+The repository URL remains unchanged.
 
 ## Data and privacy
 
