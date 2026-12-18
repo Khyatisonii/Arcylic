@@ -144,3 +144,29 @@ Both recipes use the same engine. Convert the resulting hex colours from sRGB
 to CIELAB under D65 and compute CIEDE2000 distance d with unit weights.
 Score = 100 × exp(-d/40). The scale of 40 controls difficulty.
 Identical colours score 100 and empty mixtures score zero.
+
+## Beta feedback
+
+Open Feedback from the header or round result. Name (80 characters) and
+feedback (2,000 characters) are required. Sending shares these with Web3Forms
+and the developer inbox. No tester email is requested. Drafts stay in memory
+and are cleared on success or reload. Playing offline still works, but sending
+requires a connection. Check the response before retrying a timeout, since
+the service may already have accepted the message.
+
+Configure the destination in Web3Forms. To change forms, replace
+`feedbackAccessKey` in `src/app/feedback.config.ts` with the public Web3Forms
+access key and rebuild. The identifier is visible in the browser bundle.
+Never put private credentials here. No server or deployment changes are needed.
+
+The hidden [botcheck checkbox](https://docs.web3forms.com/getting-started/customizations/spam-protection/spam-protection)
+blocks checked submissions locally and is omitted when unchecked. Web3Forms
+marks this honeypot deprecated. It provides limited protection for the private
+beta. Reassess CAPTCHA if automated spam becomes a problem.
+
+Automated tests mock submissions. For an authorized live check, send one
+clearly labelled test and verify receipt of **New Acrylic Beta Feedback**
+in the configured inbox. An API acceptance alone cannot confirm delivery.
+On 2026-12-18 the project owner confirmed live delivery independently.
+The local automated-browser live check encountered a network error and
+separate preflight checks returned HTTP 403.

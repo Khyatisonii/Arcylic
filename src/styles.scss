@@ -16,3 +16,16 @@ dialog.wide {width:min(94%,510px)}
 dialog {max-height:90dvh;padding:clamp(16px,4vw,28px);overscroll-behavior:contain}
 dialog .gold {margin-top:18px}
 dialog.wide>.gold {position:sticky;bottom:0}
+
+/* Keep the book accessible by its icon when the full header no longer fits. */
+@media(max-width:420px){
+  app-root header .book span {display:none}
+  app-root header .feedback {gap:4px;padding-inline:7px}
+}
+@media(max-width:650px){
+  app-root header h1 {margin-right:0}
+  app-root header .feedback {margin-right:auto}
+}
+
+.result-tools {display:flex;align-items:center;justify-content:center;gap:10px}
+.result-tools .pill {padding:5px 10px;font-size:14px}
